@@ -239,6 +239,27 @@ class GopherAddress {
       isLoopback &&
       (selector == '/chat' || selector.startsWith('/chat/'));
 
+  /// The item of the AI-2 chat that puts a question already asked to the
+  /// model, after the chat held it back ("ask the AI model"). It is sent as a
+  /// menu link, and what it brings is an answer of the model: minutes on an
+  /// old computer, where a menu gets 30 seconds in all (RMM-PC, 2026-12-20:
+  /// "Connection timed out" while the model was starting).
+  bool get isLocalChatModelLink =>
+      type == GopherItemType.directory &&
+      isLoopback &&
+      RegExp(r'^/chat/[^/]+/anyway/[^/]+$').hasMatch(selector);
+
+  /// The same request as a question to the chat, with nothing typed: the
+  /// server knows the question. So it waits as long as an answer may take,
+  /// arrives line by line and is drawn as the conversation it belongs to.
+  GopherAddress get asLocalChatQuestion => GopherAddress(
+    host: host,
+    port: port,
+    selector: selector,
+    type: GopherItemType.search,
+    query: '',
+  );
+
   /// The menus of saved conversations. They stay out of history like the chat.
   bool get isLocalChatMenu =>
       type == GopherItemType.directory &&

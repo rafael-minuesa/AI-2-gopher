@@ -197,7 +197,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> navigate(String url, {String? title}) async {
     try {
-      final address = GopherAddress.fromUrl(url);
+      var address = GopherAddress.fromUrl(url);
+      // The chat's "ask the AI model" item is a question, whatever kind of
+      // link it came as.
+      if (address.isLocalChatModelLink) address = address.asLocalChatQuestion;
       await _load(_Visit(address, title ?? address.toUrl()));
     } on ArgumentError catch (e) {
       _invalidAddress(localizedAddressError(e.message.toString()));

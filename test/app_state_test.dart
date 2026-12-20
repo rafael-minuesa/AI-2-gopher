@@ -224,6 +224,60 @@ void main() {
       expect(state.currentAddress!.selector, '/chats');
     });
 
+    test('"ask the AI model" is a question of the chat, not a menu', () async {
+      const link = '/chat/k/anyway/0123456789abcdef';
+      client.answers['/chat'] = [
+        GopherItem.fromLine('iI am not sure I found an answer.'),
+        GopherItem.fromLine('7Ask the next question\t/chat/k\t127.0.0.1\t7071'),
+        GopherItem.fromLine(
+          '1None of these topics, ask the AI model\t$link\t127.0.0.1\t7071',
+        ),
+      ];
+      client.answers[link] = [
+        GopherItem.fromLine('iProcessing ...\t/chat-status\t(NULL)\t0'),
+        GopherItem.fromLine('iAn answer of the model.'),
+        GopherItem.fromLine('7Ask the next question\t/chat/k\t127.0.0.1\t7071'),
+      ];
+      await state.navigate(page);
+      final item = state.chatItems.firstWhere((i) => i.selector == link);
+      await state.navigateToItem(item);
+      expect(state.error, isNull);
+      final sent = client.visits.last;
+      expect(sent.selector, link);
+      expect(sent.type, GopherItemType.search);
+      expect(sent.query, '');
+      expect(sent.request, '$link\t');
+      // so the client waits for it as for an answer, not 30 seconds in all
+      expect(sent.isLocalQuestion, isTrue);
+      // and the page is the conversation, under the chat's own address
+      expect(state.isChat, isTrue);
+      expect(state.currentAddress!.shownUrl, page);
+      expect(state.canReload, isFalse);
+      expect(state.history, isEmpty);
+      expect(
+        state.chatItems.map((i) => i.displayText),
+        contains('An answer of the model.'),
+      );
+      // the next question goes to the conversation, not to that item again
+      await state.askChat('and then');
+      expect(client.visits.last.selector, '/chat/k');
+      expect(client.visits.last.query, 'and then');
+      expect(client.visits.where((v) => v.selector == link).length, 1);
+    });
+
+    test('other links under the chat stay menus', () async {
+      await state.navigate('gopher://127.0.0.1:7071/1/chat/k/packs/0123abcd');
+      expect(client.visits.last.type, GopherItemType.directory);
+      expect(client.visits.last.query, isNull);
+      expect(state.isChat, isFalse);
+      // nor is a link of that shape on another computer a question
+      await state.navigate(
+        'gopher://example.org:7071/1/chat/k/anyway/0123abcd',
+      );
+      expect(client.visits.last.type, GopherItemType.directory);
+      expect(state.isChat, isFalse);
+    });
+
     test('other search items on this computer still need a query', () async {
       await state.navigate('gopher://127.0.0.1:7071/7/search/x');
       expect(state.error, isNotNull);
