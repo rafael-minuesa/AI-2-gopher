@@ -224,6 +224,56 @@ void main() {
       expect(state.currentAddress!.selector, '/chats');
     });
 
+    test(
+      'a busy reply must not send the next question to the model link',
+      () async {
+        const chat = '/chat/k';
+        const link = '$chat/anyway/0123456789abcdef';
+        client.answers['/chat'] = [
+          GopherItem.fromLine('7Ask the next question\t$chat\t127.0.0.1\t7071'),
+          GopherItem.fromLine(
+            '1Ask the AI model anyway\t$link\t127.0.0.1\t7071',
+          ),
+        ];
+        client.answers[link] = [
+          GopherItem.fromLine(
+            '3The AI is still answering another question, try again in a moment\t\t(NULL)\t0',
+          ),
+        ];
+        await state.navigate(page);
+        await state.navigateToItem(state.chatItems.last);
+        await state.askChat('new question');
+        expect(client.visits.last.request, '$chat\tnew question');
+        expect(client.visits.where((v) => v.selector == link).length, 1);
+      },
+    );
+
+    test(
+      'an interrupted model reply cannot become the next selector',
+      () async {
+        const chat = '/chat/k';
+        const link = '$chat/anyway/0123456789abcdef';
+        client.answers['/chat'] = [
+          GopherItem.fromLine('7Ask the next question\t$chat\t127.0.0.1\t7071'),
+          GopherItem.fromLine(
+            '1Ask the AI model anyway\t$link\t127.0.0.1\t7071',
+          ),
+        ];
+        await state.navigate(page);
+        final delayed = Completer<List<GopherItem>>();
+        client.delayed[link] = delayed;
+        final loading = state.navigateToItem(state.chatItems.last);
+        client.partial!([GopherItem.fromLine('iA partial answer')]);
+        delayed.completeError(GopherException('Answer stopped'));
+        await loading;
+        client.delayed.remove(link);
+        expect(state.error, isNotNull);
+        await state.askChat('new question');
+        expect(client.visits.last.request, '$chat\tnew question');
+        expect(client.visits.where((v) => v.selector == link).length, 1);
+      },
+    );
+
     test('"ask the AI model" is a question of the chat, not a menu', () async {
       const link = '/chat/k/anyway/0123456789abcdef';
       client.answers['/chat'] = [

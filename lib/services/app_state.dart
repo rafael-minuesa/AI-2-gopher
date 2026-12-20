@@ -253,7 +253,7 @@ class AppState extends ChangeNotifier {
           null,
           (best, i) => i.selector != '/chat' ? i : best ?? i,
         );
-    final selector = next?.selector ?? page.selector;
+    final selector = next?.selector ?? page.chatQuestionSelector;
     try {
       await _load(
         _Visit(

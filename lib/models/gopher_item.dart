@@ -239,6 +239,8 @@ class GopherAddress {
       isLoopback &&
       (selector == '/chat' || selector.startsWith('/chat/'));
 
+  static final _modelAction = RegExp(r'^(/chat/[^/]+)/anyway/[^/]+$');
+
   /// The item of the AI-2 chat that puts a question already asked to the
   /// model, after the chat held it back ("ask the AI model"). It is sent as a
   /// menu link, and what it brings is an answer of the model: minutes on an
@@ -247,7 +249,13 @@ class GopherAddress {
   bool get isLocalChatModelLink =>
       type == GopherItemType.directory &&
       isLoopback &&
-      RegExp(r'^/chat/[^/]+/anyway/[^/]+$').hasMatch(selector);
+      _modelAction.hasMatch(selector);
+
+  /// A busy or interrupted response may have no next-question link.
+  /// Typed text always goes to the conversation in that case.
+  String get chatQuestionSelector => isLocalChat
+      ? _modelAction.firstMatch(selector)?.group(1) ?? selector
+      : selector;
 
   /// The same request as a question to the chat, with nothing typed: the
   /// server knows the question. So it waits as long as an answer may take,
