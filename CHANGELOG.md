@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3+12 - 2026-12-20
+
+- In the AI-2 chat, the item that asks the AI model after the chat held a question back now waits for the answer as long as the model needs, and the answer appears in the conversation, line by line, with the box for the next question under it. Before, the app treated that item as a menu and gave it 30 seconds in all: on a 2011 laptop, with the model still starting, it ended in "Connection timed out", and an answer that did arrive was shown as a plain menu with a "Processing ..." line left on it.
+
 ## 1.6.2+11 - 2026-11-09
 
 - A long text document opens at once and takes little memory, because the reader lays out only the text near the window. On a 2011 laptop with 4 GB a document of 5 MB is readable in under half a second with the app at about 230 MiB, where it took 6 seconds and 1.7 GB.
