@@ -66,6 +66,21 @@ String? newAnswer(List<GopherItem> menu) {
   return paragraphs.isEmpty ? null : paragraphs.join('\n');
 }
 
+/// Why the server gave no answer, in its own words, or null when it did not
+/// refuse. It says so with an error line, and with nothing else to go by:
+/// when the model is still busy with another question the page is that line
+/// alone, without the status lines an answer follows.
+String? refusal(List<GopherItem> menu) {
+  final status = menu.lastIndexWhere((item) => item.isChatStatus);
+  final reasons = [
+    for (final item in menu.skip(status + 1))
+      if (item.type == GopherItemType.error &&
+          item.displayText.trim().isNotEmpty)
+        item.displayText.trim(),
+  ];
+  return reasons.isEmpty ? null : reasons.join('\n');
+}
+
 /// Tells a screen reader what happened to a question: that the computer is
 /// still working on it, the answer when it is complete, or why there is none.
 /// Each once, and by the request, never by comparing texts: the same question
@@ -94,7 +109,7 @@ class ChatSpeech {
   void _changed() {
     final id = _state.pageId;
     if (_state.isLoading) {
-      if (_state.isChat && _state.isAskingLocally) {
+      if (_state.isChat && _state.isAskingAnew) {
         if (_asking != id) {
           _asking = id;
           _waiting?.cancel();
@@ -124,6 +139,11 @@ class ChatSpeech {
     _saidError = null;
     // Cancelled, or another page took its place: nothing to read out.
     if (asked == null || asked != id) return;
+    final refused = refusal(_state.chatItems);
+    if (refused != null) {
+      Speech.say(refused, assertive: true);
+      return;
+    }
     Speech.say(newAnswer(_state.chatItems) ?? t.conversationUpdated);
   }
 

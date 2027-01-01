@@ -146,6 +146,11 @@ class AppState extends ChangeNotifier {
   bool get isAskingLocally =>
       _isLoading && (_retryVisit?.address.isLocalQuestion ?? false);
 
+  /// The model is being asked now. Back and Forward to a question already
+  /// answered show its answer again without asking, which is no news to
+  /// anyone: a screen reader is not told it a second time.
+  bool get isAskingAnew => isAskingLocally && _retryVisit?.answer == null;
+
   /// Reloading the answer to a local question would ask the model again.
   bool get canReload =>
       _currentAddress != null &&
