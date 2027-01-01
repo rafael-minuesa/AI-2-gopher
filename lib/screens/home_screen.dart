@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../services/speech.dart';
 import '../services/app_state.dart';
 import '../services/export_text.dart';
 import '../services/find_state.dart';
@@ -28,16 +29,19 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final FindState _find = FindState();
+  late final ChatSpeech _speech = ChatSpeech(context.read<AppState>());
 
   @override
   void initState() {
     super.initState();
+    _speech;
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _speech.dispose();
     _find.dispose();
     super.dispose();
   }

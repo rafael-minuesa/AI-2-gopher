@@ -11,6 +11,8 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* navigation_channel;
+  FlBasicMessageChannel* accessibility_channel;
+  GtkWidget* view;
   gboolean navigation_ready;
   gchar* pending_url;
 };
@@ -41,6 +43,51 @@ static void navigation_method_call(FlMethodChannel*, FlMethodCall* call,
     g_clear_pointer(&self->pending_url, g_free);
   }
   fl_method_call_respond_success(call, nullptr, nullptr);
+}
+
+// What the app wants a screen reader to say. Flutter 3.32 on Linux drops
+// these messages: its engine has no handler for the channel (one came with
+// flutter/flutter#179484, in a later Flutter, which does what is done here).
+// With a newer Flutter this handler takes the engine's place and can go.
+static void accessibility_message(FlBasicMessageChannel* channel,
+                                  FlValue* message,
+                                  FlBasicMessageChannelResponseHandle* handle,
+                                  gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  fl_basic_message_channel_respond(channel, handle, nullptr, nullptr);
+  if (self->view == nullptr || message == nullptr ||
+      fl_value_get_type(message) != FL_VALUE_TYPE_MAP) {
+    return;
+  }
+  FlValue* type = fl_value_lookup_string(message, "type");
+  FlValue* data = fl_value_lookup_string(message, "data");
+  if (type == nullptr || fl_value_get_type(type) != FL_VALUE_TYPE_STRING ||
+      g_strcmp0(fl_value_get_string(type), "announce") != 0 ||
+      data == nullptr || fl_value_get_type(data) != FL_VALUE_TYPE_MAP) {
+    return;
+  }
+  FlValue* text = fl_value_lookup_string(data, "message");
+  if (text == nullptr || fl_value_get_type(text) != FL_VALUE_TYPE_STRING) {
+    return;
+  }
+  FlValue* assertiveness = fl_value_lookup_string(data, "assertiveness");
+  const gboolean assertive =
+      assertiveness != nullptr &&
+      fl_value_get_type(assertiveness) == FL_VALUE_TYPE_INT &&
+      fl_value_get_int(assertiveness) == 1;
+  AtkObject* accessible = gtk_widget_get_accessible(self->view);
+  if (accessible == nullptr) {
+    return;
+  }
+  // "notification" since ATK 2.50 (1 polite, 2 assertive), "announcement"
+  // since 2.46. An older desktop has neither, and nothing is said.
+  if (g_signal_lookup("notification", ATK_TYPE_OBJECT) != 0) {
+    g_signal_emit_by_name(accessible, "notification",
+                          fl_value_get_string(text), assertive ? 2 : 1);
+  } else if (g_signal_lookup("announcement", ATK_TYPE_OBJECT) != 0) {
+    g_signal_emit_by_name(accessible, "announcement",
+                          fl_value_get_string(text));
+  }
 }
 
 // Implements GApplication::activate.
@@ -99,6 +146,17 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(self->navigation_channel,
                                            navigation_method_call, self, nullptr);
 
+  self->view = GTK_WIDGET(view);
+  g_object_add_weak_pointer(G_OBJECT(view),
+                            reinterpret_cast<gpointer*>(&self->view));
+  g_autoptr(FlStandardMessageCodec) message_codec =
+      fl_standard_message_codec_new();
+  self->accessibility_channel = fl_basic_message_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "flutter/accessibility", FL_MESSAGE_CODEC(message_codec));
+  fl_basic_message_channel_set_message_handler(
+      self->accessibility_channel, accessibility_message, self, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -141,6 +199,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->navigation_channel);
+  g_clear_object(&self->accessibility_channel);
   g_clear_pointer(&self->pending_url, g_free);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
