@@ -162,7 +162,16 @@ class ChatSpeech {
   /// A conversation that was opened is named, with the way to hear it. It
   /// is private and may be long: none of it is read out unasked.
   void _sayOpened() {
-    if (Review.of(_state.chatItems).isEmpty) return;
+    final items = _state.chatItems;
+    final reason = refusal(items);
+    if (reason != null) {
+      Speech.say(reason, assertive: true);
+      return;
+    }
+    final hasConversation = items.any(
+      (i) => i.isSearchItem && i.selector.startsWith('/chat/'),
+    );
+    if (!hasConversation || Review.of(items).isEmpty) return;
     final title = _state.currentTitle?.trim() ?? '';
     // Opened by its address, it has no other name.
     final named = title.isNotEmpty && title != _state.currentAddress?.toUrl();
