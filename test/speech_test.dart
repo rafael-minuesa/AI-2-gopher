@@ -260,6 +260,69 @@ void main() {
     });
   });
 
+  group('a saved conversation opened again', () {
+    final saved = GopherItem.fromLine(
+      '72027-01-01 10:00  two plus three\t/chat/k\t127.0.0.1\t7071',
+    );
+    // As the server sends it later: no status lines.
+    final conversation = [
+      _info('> two plus three'),
+      _info(''),
+      _info('Two plus three is 5.'),
+      _info(''),
+      _box,
+    ];
+
+    test('is named, with the way to hear it, and not read out', () async {
+      client.answers['/chat/k'] = conversation;
+      await state.navigateToItem(saved);
+      expect(said, [
+        (
+          'Saved conversation: 2027-01-01 10:00  two plus three\n'
+              'Review answer reads it one paragraph at a time.',
+          false,
+        ),
+      ]);
+    });
+
+    test('opened by its address has no name to say', () async {
+      client.answers['/chat/k'] = conversation;
+      await state.navigate('gopher://127.0.0.1:7071/7/chat/k');
+      expect(said, [
+        (
+          'Saved conversation. Review answer reads it one paragraph at a time.',
+          false,
+        ),
+      ]);
+    });
+
+    test('a conversation with nothing in it is not announced', () async {
+      client.answers['/chat/k'] = [_box];
+      await state.navigateToItem(saved);
+      expect(said, isEmpty);
+    });
+
+    test('that fails to open says why, and nothing else', () async {
+      client.failure = '/chat/k';
+      await state.navigateToItem(saved);
+      expect(said, [('Fixture failure', true)]);
+    });
+
+    test('a question asked in it is answered aloud as usual', () async {
+      client.answers['/chat/k'] = conversation;
+      await state.navigateToItem(saved);
+      client.answers['/chat/k'] = _page('one', ['The answer.']);
+      await state.askChat('one');
+      expect(said.last, ('The answer.', false));
+      expect(said, hasLength(2));
+    });
+
+    test('another menu of the chat is not a conversation', () async {
+      await state.navigate('gopher://127.0.0.1:7071/1/chats');
+      expect(said, isEmpty);
+    });
+  });
+
   test('a page that fails to load outside the chat is said too', () async {
     client.failure = 'A';
     await state.navigate('gopher://example.org/1A');
@@ -271,5 +334,68 @@ void main() {
     client.answers['/chat/k'] = _page('one', ['Unheard.']);
     await state.askChat('one');
     expect(said, isEmpty);
+  });
+
+  // Wire responses from AI-2 0.43.1 Chat.page() and error().
+  test('AI-2 fresh chat stays silent', () async {
+    client.answers['/chat'] = client.parseMenu(
+      "iType your question. Nothing you write leaves this computer.\t\t(NULL)\t0\r\n"
+      "i\t\t(NULL)\t0\r\n"
+      "7Chat with the AI\t/chat\t127.0.0.1\t7071\r\n"
+      "1Search Knowledge Packs\t/knowledge\t127.0.0.1\t7071\r\n"
+      "1Ask this collection\t/collections\t127.0.0.1\t7071\r\n"
+      ".\r\n",
+    );
+    await state.navigate(page);
+    expect(said, isEmpty);
+  });
+  test('AI-2 stale chat link does not announce a saved conversation', () async {
+    client.answers['/chat/k'] = client.parseMenu(
+      "iType your question. Nothing you write leaves this computer.\t\t(NULL)\t0\r\n"
+      "i\t\t(NULL)\t0\r\n"
+      "7Chat with the AI\t/chat\t127.0.0.1\t7071\r\n"
+      "1Search Knowledge Packs\t/knowledge\t127.0.0.1\t7071\r\n"
+      "1Ask this collection\t/collections\t127.0.0.1\t7071\r\n"
+      ".\r\n",
+    );
+    await state.navigate(
+      'gopher://127.0.0.1:7071/7/chat/k',
+      title: 'Deleted conversation',
+    );
+    expect(said, isEmpty);
+  });
+  test('Gopher error opening saved conversation', () async {
+    client.answers['/chat/k'] = client.parseMenu(
+      "3Chat is not available on this server\t\t(NULL)\t0\r\n"
+      ".\r\n",
+    );
+    await state.navigate(
+      'gopher://127.0.0.1:7071/7/chat/k',
+      title: 'Saved one',
+    );
+    expect(said, [('Chat is not available on this server', true)]);
+  });
+  test('AI-2 saved chat says title only once and sends no question', () async {
+    client.answers['/chat/k'] = client.parseMenu(
+      "i> Original question\t\t(NULL)\t0\r\n"
+      "i\t\t(NULL)\t0\r\n"
+      "iPrivate response.\t\t(NULL)\t0\r\n"
+      "i\t\t(NULL)\t0\r\n"
+      "7Ask the next question\t/chat/k\t127.0.0.1\t7071\r\n"
+      "7Start a new conversation\t/chat\t127.0.0.1\t7071\r\n"
+      "1Search Knowledge Packs\t/knowledge\t127.0.0.1\t7071\r\n"
+      "1Ask this collection\t/collections\t127.0.0.1\t7071\r\n"
+      ".\r\n",
+    );
+    final visits = client.visits.length;
+    await state.navigate(
+      'gopher://127.0.0.1:7071/7/chat/k',
+      title: 'Saved one',
+    );
+    expect(said, hasLength(1));
+    expect(said.single.$1, contains('Saved one'));
+    expect(said.single.$1, isNot(contains('Private response.')));
+    expect(client.visits.length, visits + 1);
+    expect(client.visits.last.query, isNull);
   });
 }

@@ -70,6 +70,8 @@
   "answerStopped": "La respuesta se ha cortado antes de terminar",
   "workingOnThisComputer": "Este ordenador está trabajando en ello. Espera, por favor.",
   "conversationUpdated": "La conversación ha cambiado.",
+  "conversationOpened": "Conversación guardada: {title}\nRepasar la respuesta la lee párrafo a párrafo.",
+  "conversationOpenedUntitled": "Conversación guardada. Repasar la respuesta la lee párrafo a párrafo.",
   "reviewAnswer": "Repasar la respuesta",
   "reviewPrevious": "Anterior",
   "reviewNext": "Siguiente",

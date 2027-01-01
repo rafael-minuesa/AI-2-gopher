@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import '../l10n/l10n.dart';
 import '../models/gopher_item.dart';
 import 'app_state.dart';
+import 'review.dart';
 
 /// What a screen reader is told, and nothing else: with no screen reader
 /// running nobody hears it and nothing is shown.
@@ -91,6 +92,10 @@ class ChatSpeech {
 
   final AppState _state;
   int? _asking;
+
+  /// A chat page on its way with no question asked: a conversation being
+  /// opened, which may be a saved one.
+  int? _opening;
   Timer? _waiting;
   String? _saidError;
 
@@ -122,10 +127,13 @@ class ChatSpeech {
       } else {
         // Another page is on its way: the question is no longer waited for.
         _forget();
+        _opening = _state.isChat && !_state.isAskingLocally ? id : null;
       }
       return;
     }
     final asked = _asking;
+    final opened = _opening;
+    _opening = null;
     _forget();
     final error = _state.error;
     if (error != null) {
@@ -137,6 +145,10 @@ class ChatSpeech {
       return;
     }
     _saidError = null;
+    if (opened == id && _state.isChat) {
+      _sayOpened();
+      return;
+    }
     // Cancelled, or another page took its place: nothing to read out.
     if (asked == null || asked != id) return;
     final refused = refusal(_state.chatItems);
@@ -145,6 +157,27 @@ class ChatSpeech {
       return;
     }
     Speech.say(newAnswer(_state.chatItems) ?? t.conversationUpdated);
+  }
+
+  /// A conversation that was opened is named, with the way to hear it. It
+  /// is private and may be long: none of it is read out unasked.
+  void _sayOpened() {
+    final items = _state.chatItems;
+    final reason = refusal(items);
+    if (reason != null) {
+      Speech.say(reason, assertive: true);
+      return;
+    }
+    final hasConversation = items.any(
+      (i) => i.isSearchItem && i.selector.startsWith('/chat/'),
+    );
+    if (!hasConversation || Review.of(items).isEmpty) return;
+    final title = _state.currentTitle?.trim() ?? '';
+    // Opened by its address, it has no other name.
+    final named = title.isNotEmpty && title != _state.currentAddress?.toUrl();
+    Speech.say(
+      named ? t.conversationOpened(title) : t.conversationOpenedUntitled,
+    );
   }
 
   void _forget() {
