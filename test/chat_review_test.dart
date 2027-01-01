@@ -120,6 +120,9 @@ void main() {
       );
       await state.navigate(page);
       await tester.pumpAndSettle();
+      // That a conversation was opened has been said: what follows is what
+      // the review says.
+      said.clear();
       return client;
     }
 
@@ -324,6 +327,29 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('Review answer'), findsOneWidget);
+    });
+
+    testWidgets('a saved conversation chosen by keyboard opens with the '
+        'focus in the question box, and is named', (tester) async {
+      await open(tester, _reopened);
+      final state = tester.element(find.byType(HomeScreen)).read<AppState>();
+      await state.navigate('gopher://127.0.0.1:7071/1/chats');
+      await tester.pumpAndSettle();
+      Focus.of(tester.element(find.text('Saved one'))).requestFocus();
+      await tester.pump();
+      expect(boxHasFocus(tester), isFalse);
+      said.clear();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Review answer'), findsOneWidget);
+      expect(boxHasFocus(tester), isTrue);
+      expect(said, [
+        (
+          'Saved conversation: Saved one\n'
+              'Review answer reads it one paragraph at a time.',
+          false,
+        ),
+      ]);
     });
 
     testWidgets('is not offered on an empty chat', (tester) async {

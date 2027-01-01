@@ -260,6 +260,69 @@ void main() {
     });
   });
 
+  group('a saved conversation opened again', () {
+    final saved = GopherItem.fromLine(
+      '72027-01-01 10:00  two plus three\t/chat/k\t127.0.0.1\t7071',
+    );
+    // As the server sends it later: no status lines.
+    final conversation = [
+      _info('> two plus three'),
+      _info(''),
+      _info('Two plus three is 5.'),
+      _info(''),
+      _box,
+    ];
+
+    test('is named, with the way to hear it, and not read out', () async {
+      client.answers['/chat/k'] = conversation;
+      await state.navigateToItem(saved);
+      expect(said, [
+        (
+          'Saved conversation: 2027-01-01 10:00  two plus three\n'
+              'Review answer reads it one paragraph at a time.',
+          false,
+        ),
+      ]);
+    });
+
+    test('opened by its address has no name to say', () async {
+      client.answers['/chat/k'] = conversation;
+      await state.navigate('gopher://127.0.0.1:7071/7/chat/k');
+      expect(said, [
+        (
+          'Saved conversation. Review answer reads it one paragraph at a time.',
+          false,
+        ),
+      ]);
+    });
+
+    test('a conversation with nothing in it is not announced', () async {
+      client.answers['/chat/k'] = [_box];
+      await state.navigateToItem(saved);
+      expect(said, isEmpty);
+    });
+
+    test('that fails to open says why, and nothing else', () async {
+      client.failure = '/chat/k';
+      await state.navigateToItem(saved);
+      expect(said, [('Fixture failure', true)]);
+    });
+
+    test('a question asked in it is answered aloud as usual', () async {
+      client.answers['/chat/k'] = conversation;
+      await state.navigateToItem(saved);
+      client.answers['/chat/k'] = _page('one', ['The answer.']);
+      await state.askChat('one');
+      expect(said.last, ('The answer.', false));
+      expect(said, hasLength(2));
+    });
+
+    test('another menu of the chat is not a conversation', () async {
+      await state.navigate('gopher://127.0.0.1:7071/1/chats');
+      expect(said, isEmpty);
+    });
+  });
+
   test('a page that fails to load outside the chat is said too', () async {
     client.failure = 'A';
     await state.navigate('gopher://example.org/1A');

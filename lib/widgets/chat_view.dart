@@ -43,6 +43,11 @@ class _ChatViewState extends State<ChatView> {
     super.initState();
     // Whoever scrolled up to reread stays where they are.
     _scroll.addListener(() => _following = _scroll.position.extentAfter < 64);
+    // The box asks for the focus only where nothing has it. Coming from a
+    // menu something had, and the focus was left on a button of the toolbar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 
   @override

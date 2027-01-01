@@ -70,6 +70,8 @@
   "answerStopped": "Die Antwort brach ab, bevor sie fertig war",
   "workingOnThisComputer": "Dieser Computer arbeitet daran. Bitte warten.",
   "conversationUpdated": "Die Unterhaltung hat sich geändert.",
+  "conversationOpened": "Gespeicherte Unterhaltung: {title}\nAntwort durchgehen liest sie Absatz für Absatz vor.",
+  "conversationOpenedUntitled": "Gespeicherte Unterhaltung. Antwort durchgehen liest sie Absatz für Absatz vor.",
   "reviewAnswer": "Antwort durchgehen",
   "reviewPrevious": "Vorheriger",
   "reviewNext": "Nächster",
