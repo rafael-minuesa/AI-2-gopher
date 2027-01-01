@@ -202,6 +202,9 @@ class ListFinder {
     _go(target);
   }
 
+  /// Brings a line into sight, as it does a match.
+  void goTo(int line) => _go(FindMatch(line, 0, 0));
+
   /// Ends the way to a match, if one is under way.
   void stop() => _trip++;
 

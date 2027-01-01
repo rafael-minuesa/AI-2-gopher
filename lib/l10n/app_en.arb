@@ -111,6 +111,32 @@
   "answerStopped": "The answer stopped before it finished",
   "workingOnThisComputer": "This computer is working on it. Please wait.",
   "conversationUpdated": "The conversation has changed.",
+  "reviewAnswer": "Review answer",
+  "reviewPrevious": "Previous",
+  "reviewNext": "Next",
+  "reviewRepeat": "Repeat",
+  "backToQuestion": "Back to question",
+  "reviewPosition": "{position} of {count}",
+  "reviewQuestion": "Question: {text}",
+  "reviewStart": "Beginning of the conversation.",
+  "reviewEnd": "End of the conversation.",
+  "@reviewPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@reviewQuestion": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "connectionFailed": "Connection failed: {detail}",
   "@connectionFailed": {
     "placeholders": {
