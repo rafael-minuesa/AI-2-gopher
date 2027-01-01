@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../models/gopher_item.dart';
 import '../services/app_state.dart';
 import '../services/find_state.dart';
+import '../services/review.dart';
+import '../services/speech.dart';
 import 'find_bar.dart';
 import '../l10n/l10n.dart';
 
@@ -22,12 +24,19 @@ class _ChatViewState extends State<ChatView> {
   // What the server reads as one request is 4096 bytes, and these are at most
   // 3 bytes each. It is also more than a small model can take in.
   static const _maxQuestion = 1300;
+  static const _afterFocus = Duration(milliseconds: 600);
 
   final ScrollController _scroll = ScrollController();
   late final ListFinder _finder = ListFinder(_scroll);
   final TextEditingController _box = TextEditingController();
   final FocusNode _focus = FocusNode();
+  final FocusNode _reviewFocus = FocusNode();
   bool _following = true;
+
+  /// The paragraph being gone through, and the page it is a paragraph of.
+  int? _reviewing;
+  int? _reviewPage;
+  Timer? _opening;
 
   @override
   void initState() {
@@ -42,12 +51,16 @@ class _ChatViewState extends State<ChatView> {
     _scroll.dispose();
     _box.dispose();
     _focus.dispose();
+    _reviewFocus.dispose();
+    _opening?.cancel();
     super.dispose();
   }
 
   void _follow([int tries = 4]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_following || !_scroll.hasClients) return;
+      // Whoever goes through the conversation stays at their paragraph.
+      if (_reviewing != null) return;
       if (_scroll.position.extentAfter <= 0) return;
       _scroll.jumpTo(_scroll.position.maxScrollExtent);
       // Lines not laid out yet only have an estimated height.
@@ -64,6 +77,7 @@ class _ChatViewState extends State<ChatView> {
     if (question.isEmpty) return;
     _box.clear();
     _following = true;
+    _reviewing = null;
     state.askChat(question);
     _focus.requestFocus();
   }
@@ -79,6 +93,72 @@ class _ChatViewState extends State<ChatView> {
       return KeyEventResult.ignored;
     }
     _send(state);
+    return KeyEventResult.handled;
+  }
+
+  /// Reads out one paragraph, with where it is and who asked. Asked for by
+  /// the person, so it is said at once, in place of what was being said.
+  void _read(Review review, int index, {bool assertive = true}) {
+    _opening?.cancel();
+    final part = review.parts[index];
+    final place = t.reviewPosition(index + 1, review.parts.length);
+    final words = part.isQuestion ? t.reviewQuestion(part.text) : part.text;
+    _finder.goTo(part.first);
+    Speech.say('$place. $words', assertive: assertive);
+  }
+
+  void _review(AppState state, Review review) {
+    if (review.isEmpty) return;
+    setState(() {
+      _reviewing = review.start;
+      _reviewPage = state.pageId;
+    });
+    _reviewFocus.requestFocus();
+    _finder.goTo(review.parts[review.start].first);
+    // A screen reader names the button the focus lands on. Said at the same
+    // moment, the paragraph would be cut off by that, so it waits its turn.
+    _opening?.cancel();
+    _opening = Timer(_afterFocus, () {
+      if (mounted && _reviewing == review.start) {
+        _read(review, review.start, assertive: false);
+      }
+    });
+  }
+
+  void _step(Review review, int by) {
+    final at = _reviewing;
+    if (at == null) return;
+    // What was about to be read is no longer what was asked for.
+    _opening?.cancel();
+    final to = at + by;
+    if (to < 0 || to >= review.parts.length) {
+      // Said, and the buttons stay: one that goes away takes the focus along.
+      Speech.say(to < 0 ? t.reviewStart : t.reviewEnd, assertive: true);
+      return;
+    }
+    setState(() => _reviewing = to);
+    _read(review, to);
+  }
+
+  /// Back to the box, with what was typed in it and the caret where it was.
+  void _leaveReview() {
+    if (_reviewing == null) return;
+    final typed = _box.value;
+    _opening?.cancel();
+    setState(() => _reviewing = null);
+    _focus.requestFocus();
+    _box.value = typed;
+  }
+
+  /// Escape ends the review from anywhere on the chat page: the focus may
+  /// have been moved on to the box or to another button.
+  KeyEventResult _onReviewKey(KeyEvent event) {
+    if (_reviewing == null ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _leaveReview();
     return KeyEventResult.handled;
   }
 
@@ -103,13 +183,39 @@ class _ChatViewState extends State<ChatView> {
     final hasConversation = items.any(
       (i) => i.isSearchItem && i.selector.startsWith('/chat/'),
     );
-    // Whatever else the server offers: earlier conversations, delete this one.
-    final menus = items.where((i) => i.type == GopherItemType.directory);
+    // Another page, or an answer on its way: its paragraphs are others.
+    if (state.isLoading || state.pageId != _reviewPage) _reviewing = null;
+    final review = state.isLoading ? const Review([], 0) : Review.of(items);
+    final at = _reviewing != null && _reviewing! < review.parts.length
+        ? review.parts[_reviewing!]
+        : null;
+    if (at == null) _reviewing = null;
     final find = FindState.of(context);
     find?.report([for (final line in lines) line.displayText]);
     _finder.follow(find);
     // Someone looking for a word is not reading the end of the answer.
     if (find == null || find.query.isEmpty) _follow();
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) => _onReviewKey(event),
+      child: _page(context, state, lines, review, at, fresh, hasConversation),
+    );
+  }
+
+  Widget _page(
+    BuildContext context,
+    AppState state,
+    List<GopherItem> lines,
+    Review review,
+    ReviewPart? at,
+    GopherItem? fresh,
+    bool hasConversation,
+  ) {
+    // Whatever else the server offers: earlier conversations, delete this one.
+    final menus = state.chatItems.where(
+      (i) => i.type == GopherItemType.directory,
+    );
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
       child: Column(
@@ -123,12 +229,51 @@ class _ChatViewState extends State<ChatView> {
                 itemCount: lines.length,
                 itemBuilder: (context, index) => _finder.keep(
                   index,
-                  _ChatLine(item: lines[index], line: index),
+                  _ChatLine(
+                    item: lines[index],
+                    line: index,
+                    marked: at != null && index >= at.first && index <= at.last,
+                  ),
                 ),
               ),
             ),
           ),
           if (state.error != null) _problem(context, state),
+          if (at != null)
+            FocusTraversalGroup(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text(
+                        t.reviewPosition(_reviewing! + 1, review.parts.length),
+                      ),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => _step(review, -1),
+                      child: Text(t.reviewPrevious),
+                    ),
+                    OutlinedButton(
+                      focusNode: _reviewFocus,
+                      onPressed: () => _step(review, 1),
+                      child: Text(t.reviewNext),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => _read(review, _reviewing!),
+                      child: Text(t.reviewRepeat),
+                    ),
+                    OutlinedButton(
+                      onPressed: _leaveReview,
+                      child: Text(t.backToQuestion),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Row(
@@ -178,6 +323,12 @@ class _ChatViewState extends State<ChatView> {
               child: Wrap(
                 spacing: 8,
                 children: [
+                  if (at == null && !review.isEmpty)
+                    TextButton.icon(
+                      onPressed: () => _review(state, review),
+                      icon: const Icon(Icons.record_voice_over_outlined),
+                      label: Text(t.reviewAnswer),
+                    ),
                   if (fresh != null && hasConversation)
                     TextButton.icon(
                       onPressed: () {
@@ -231,7 +382,14 @@ class _ChatLine extends StatelessWidget {
   final GopherItem item;
   final int line;
 
-  const _ChatLine({required this.item, required this.line});
+  /// Part of the paragraph being gone through.
+  final bool marked;
+
+  const _ChatLine({
+    required this.item,
+    required this.line,
+    this.marked = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -239,6 +397,12 @@ class _ChatLine extends StatelessWidget {
     final text = item.displayText;
     if (text.isEmpty) return const SizedBox(height: 12);
     final style = Theme.of(context).textTheme.bodyMedium;
+    if (marked) {
+      return ColoredBox(
+        color: scheme.secondaryContainer,
+        child: _ChatLine(item: item, line: line),
+      );
+    }
     if (item.isChatStatus) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
