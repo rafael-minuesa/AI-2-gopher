@@ -24,6 +24,7 @@ class _ChatViewState extends State<ChatView> {
   // What the server reads as one request is 4096 bytes, and these are at most
   // 3 bytes each. It is also more than a small model can take in.
   static const _maxQuestion = 1300;
+  static const _afterFocus = Duration(milliseconds: 600);
 
   final ScrollController _scroll = ScrollController();
   late final ListFinder _finder = ListFinder(_scroll);
@@ -35,6 +36,7 @@ class _ChatViewState extends State<ChatView> {
   /// The paragraph being gone through, and the page it is a paragraph of.
   int? _reviewing;
   int? _reviewPage;
+  Timer? _opening;
 
   @override
   void initState() {
@@ -50,6 +52,7 @@ class _ChatViewState extends State<ChatView> {
     _box.dispose();
     _focus.dispose();
     _reviewFocus.dispose();
+    _opening?.cancel();
     super.dispose();
   }
 
@@ -95,12 +98,13 @@ class _ChatViewState extends State<ChatView> {
 
   /// Reads out one paragraph, with where it is and who asked. Asked for by
   /// the person, so it is said at once, in place of what was being said.
-  void _read(Review review, int index) {
+  void _read(Review review, int index, {bool assertive = true}) {
+    _opening?.cancel();
     final part = review.parts[index];
     final place = t.reviewPosition(index + 1, review.parts.length);
     final words = part.isQuestion ? t.reviewQuestion(part.text) : part.text;
     _finder.goTo(part.first);
-    Speech.say('$place. $words', assertive: true);
+    Speech.say('$place. $words', assertive: assertive);
   }
 
   void _review(AppState state, Review review) {
@@ -110,7 +114,15 @@ class _ChatViewState extends State<ChatView> {
       _reviewPage = state.pageId;
     });
     _reviewFocus.requestFocus();
-    _read(review, review.start);
+    _finder.goTo(review.parts[review.start].first);
+    // A screen reader names the button the focus lands on. Said at the same
+    // moment, the paragraph would be cut off by that, so it waits its turn.
+    _opening?.cancel();
+    _opening = Timer(_afterFocus, () {
+      if (mounted && _reviewing == review.start) {
+        _read(review, review.start, assertive: false);
+      }
+    });
   }
 
   void _step(Review review, int by) {
@@ -130,6 +142,7 @@ class _ChatViewState extends State<ChatView> {
   void _leaveReview() {
     if (_reviewing == null) return;
     final typed = _box.value;
+    _opening?.cancel();
     setState(() => _reviewing = null);
     _focus.requestFocus();
     _box.value = typed;

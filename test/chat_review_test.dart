@@ -123,6 +123,39 @@ void main() {
       return client;
     }
 
+    /// The paragraph is said once the screen reader has named the button.
+    Future<void> opened(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 700));
+    }
+
+    testWidgets('waits for the focus to be named before it reads', (
+      tester,
+    ) async {
+      await open(tester, _answered);
+      await tester.tap(find.text('Review answer'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(said, isEmpty);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(said, [('4 of 5. Not from a Knowledge Pack.', false)]);
+    });
+
+    testWidgets('a step taken at once is read in place of the first reading', (
+      tester,
+    ) async {
+      await open(tester, _answered);
+      await tester.tap(find.text('Review answer'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Previous'));
+      await opened(tester);
+      expect(said.map((s) => s.$1), [
+        '3 of 5. Question: what is two plus three, asked at such length '
+            'that it is wrapped',
+      ]);
+    });
+
     bool boxHasFocus(WidgetTester tester) => tester
         .widget<EditableText>(find.byType(EditableText).last)
         .focusNode
@@ -134,8 +167,8 @@ void main() {
       final client = await open(tester, _answered);
       expect(said, isEmpty);
       await tester.tap(find.text('Review answer'));
-      await tester.pumpAndSettle();
-      expect(said, [('4 of 5. Not from a Knowledge Pack.', true)]);
+      await opened(tester);
+      expect(said, [('4 of 5. Not from a Knowledge Pack.', false)]);
       expect(find.text('Review answer'), findsNothing);
 
       await tester.tap(find.text('Next'));
@@ -161,7 +194,7 @@ void main() {
     ) async {
       await open(tester, _answered);
       await tester.tap(find.text('Review answer'));
-      await tester.pumpAndSettle();
+      await opened(tester);
       for (var i = 0; i < 3; i++) {
         await tester.tap(find.text('Previous'));
         await tester.pumpAndSettle();
@@ -184,8 +217,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(said, [('4 of 5. Not from a Knowledge Pack.', true)]);
+      await opened(tester);
+      expect(said, [('4 of 5. Not from a Knowledge Pack.', false)]);
       // The focus is on Next.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -205,7 +238,7 @@ void main() {
       final box = tester.widget<EditableText>(find.byType(EditableText).last);
       box.controller.selection = const TextSelection.collapsed(offset: 2);
       await tester.tap(find.text('Review answer'));
-      await tester.pumpAndSettle();
+      await opened(tester);
       expect(boxHasFocus(tester), isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -219,7 +252,7 @@ void main() {
     testWidgets('Back to question does the same', (tester) async {
       await open(tester, _answered);
       await tester.tap(find.text('Review answer'));
-      await tester.pumpAndSettle();
+      await opened(tester);
       await tester.tap(find.text('Back to question'));
       await tester.pumpAndSettle();
       expect(boxHasFocus(tester), isTrue);
@@ -232,15 +265,15 @@ void main() {
     ) async {
       await open(tester, _reopened);
       await tester.tap(find.text('Review answer'));
-      await tester.pumpAndSettle();
-      expect(said, [('5 of 5. Two plus three is 5.', true)]);
+      await opened(tester);
+      expect(said, [('5 of 5. Two plus three is 5.', false)]);
     });
 
     testWidgets('is not offered while an answer is on its way, and a new '
         'question ends it', (tester) async {
       final client = await open(tester, _answered);
       await tester.tap(find.text('Review answer'));
-      await tester.pumpAndSettle();
+      await opened(tester);
       await tester.enterText(find.byType(TextField).last, 'another');
       await tester.tap(find.text('Ask'));
       await tester.pump();
