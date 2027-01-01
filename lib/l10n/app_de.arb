@@ -69,6 +69,7 @@
   "responseTooLarge": "Die Antwort überschreitet die Größenbeschränkung",
   "answerStopped": "Die Antwort brach ab, bevor sie fertig war",
   "workingOnThisComputer": "Dieser Computer arbeitet daran. Bitte warten.",
+  "conversationUpdated": "Die Unterhaltung hat sich geändert.",
   "connectionFailed": "Verbindung fehlgeschlagen: {detail}",
   "connectionTimedOut": "Zeitüberschreitung der Verbindung",
   "couldNotReadResponse": "Die Antwort konnte nicht gelesen werden: {detail}",
