@@ -128,6 +128,8 @@ class _ChatViewState extends State<ChatView> {
   void _step(Review review, int by) {
     final at = _reviewing;
     if (at == null) return;
+    // What was about to be read is no longer what was asked for.
+    _opening?.cancel();
     final to = at + by;
     if (to < 0 || to >= review.parts.length) {
       // Said, and the buttons stay: one that goes away takes the focus along.
@@ -148,8 +150,11 @@ class _ChatViewState extends State<ChatView> {
     _box.value = typed;
   }
 
+  /// Escape ends the review from anywhere on the chat page: the focus may
+  /// have been moved on to the box or to another button.
   KeyEventResult _onReviewKey(KeyEvent event) {
-    if (event is! KeyDownEvent ||
+    if (_reviewing == null ||
+        event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
@@ -178,8 +183,6 @@ class _ChatViewState extends State<ChatView> {
     final hasConversation = items.any(
       (i) => i.isSearchItem && i.selector.startsWith('/chat/'),
     );
-    // Whatever else the server offers: earlier conversations, delete this one.
-    final menus = items.where((i) => i.type == GopherItemType.directory);
     // Another page, or an answer on its way: its paragraphs are others.
     if (state.isLoading || state.pageId != _reviewPage) _reviewing = null;
     final review = state.isLoading ? const Review([], 0) : Review.of(items);
@@ -192,6 +195,27 @@ class _ChatViewState extends State<ChatView> {
     _finder.follow(find);
     // Someone looking for a word is not reading the end of the answer.
     if (find == null || find.query.isEmpty) _follow();
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) => _onReviewKey(event),
+      child: _page(context, state, lines, review, at, fresh, hasConversation),
+    );
+  }
+
+  Widget _page(
+    BuildContext context,
+    AppState state,
+    List<GopherItem> lines,
+    Review review,
+    ReviewPart? at,
+    GopherItem? fresh,
+    bool hasConversation,
+  ) {
+    // Whatever else the server offers: earlier conversations, delete this one.
+    final menus = state.chatItems.where(
+      (i) => i.type == GopherItemType.directory,
+    );
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
       child: Column(
@@ -216,10 +240,7 @@ class _ChatViewState extends State<ChatView> {
           ),
           if (state.error != null) _problem(context, state),
           if (at != null)
-            Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onKeyEvent: (_, event) => _onReviewKey(event),
+            FocusTraversalGroup(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Wrap(

@@ -285,6 +285,47 @@ void main() {
       expect(find.text('Next'), findsNothing);
     });
 
+    testWidgets('earlier paragraph scrolls into view', (tester) async {
+      final rows = <GopherItem>[
+        for (int i = 0; i < 120; i++) ...[_info('Paragraph $i.'), _info('')],
+        _box,
+      ];
+      await open(tester, rows);
+      await tester.tap(find.text('Review answer'));
+      await opened(tester);
+      for (int i = 0; i < 30; i++) {
+        await tester.tap(find.text('Previous'));
+        await tester.pumpAndSettle();
+      }
+      expect(said.last.$1, contains('Paragraph 89.'));
+      expect(
+        find.text('Paragraph 89.', findRichText: true).hitTestable(),
+        findsOneWidget,
+      );
+    });
+    testWidgets('quick Next at end supersedes pending speech', (tester) async {
+      await open(tester, _reopened);
+      await tester.tap(find.text('Review answer'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await opened(tester);
+      expect(said, [('End of the conversation.', true)]);
+    });
+    testWidgets('Escape works after tabbing to the question', (tester) async {
+      await open(tester, _answered);
+      await tester.tap(find.text('Review answer'));
+      await opened(tester);
+      for (int i = 0; i < 12 && !boxHasFocus(tester); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(boxHasFocus(tester), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Review answer'), findsOneWidget);
+    });
+
     testWidgets('is not offered on an empty chat', (tester) async {
       await open(tester, [
         GopherItem.fromLine('7Chat with the AI\t/chat\t127.0.0.1\t7071'),

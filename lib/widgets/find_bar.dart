@@ -173,6 +173,9 @@ class ListFinder {
   int _seen = 0;
   int _trip = 0;
 
+  /// The way under way is to a match of Find, and ends with Find.
+  bool _finding = false;
+
   ListFinder(this.scroll, {this.show});
 
   Widget keep(int line, Widget child) =>
@@ -193,17 +196,23 @@ class ListFinder {
   void follow(FindState? find) {
     final target = find?.current;
     if (find == null || target == null) {
-      stop();
+      // Only its own way: a line someone asked for by goTo is still wanted
+      // when the page is built again with Find closed.
+      if (_finding) stop();
       if (find != null) _seen = find.revision;
       return;
     }
     if (find.revision == _seen) return;
     _seen = find.revision;
+    _finding = true;
     _go(target);
   }
 
   /// Brings a line into sight, as it does a match.
-  void goTo(int line) => _go(FindMatch(line, 0, 0));
+  void goTo(int line) {
+    _finding = false;
+    _go(FindMatch(line, 0, 0));
+  }
 
   /// Ends the way to a match, if one is under way.
   void stop() => _trip++;
