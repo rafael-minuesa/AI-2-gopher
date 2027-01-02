@@ -10,7 +10,8 @@ Releases ship the Linux package that was tested, not a fresh rebuild. Tag pushes
 
 1. Push the release commit. The "Check and package Linux" workflow uploads `ai-2-gopher-<version>-linux-x86_64.tar.gz` and its `.sha256` as build artifacts.
 2. Test that package, for example with [TESTING.md](TESTING.md).
-3. Create a draft release on that commit with the tested files, then publish it:
+3. Check the licenses the package must carry. `html_readability` is under Apache-2.0 and comes with a NOTICE file: the package has to include both its license text and that NOTICE.
+4. Create a draft release on that commit with the tested files, then publish it:
    ```bash
    gh release create v<version> --draft --target <commit> ai-2-gopher-<version>-linux-x86_64.tar.gz ai-2-gopher-<version>-linux-x86_64.tar.gz.sha256
    ```

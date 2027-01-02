@@ -67,6 +67,86 @@ class WebPageException implements Exception {
   String toString() => 'WebPageException(${failure.name})';
 }
 
+/// A host name as a browser sends it: a name with letters outside ASCII
+/// becomes its xn-- form, bücher.de is xn--bcher-kva.de. Dart leaves such a
+/// name percent-encoded, which no name server knows. Lower case only: the
+/// other mappings a browser applies to a name are not made here.
+String? _asciiHost(String host) {
+  if (host.contains(':')) return host;
+  if (!host.contains('%') && !host.runes.any((rune) => rune > 0x7f)) {
+    return host;
+  }
+  String name;
+  try {
+    name = Uri.decodeComponent(host).toLowerCase();
+  } on ArgumentError {
+    return null;
+  } on FormatException {
+    return null;
+  }
+  if (RegExp(r'[\x00-\x20\x7f/?#@\\%]').hasMatch(name)) return null;
+  return name
+      .split('.')
+      .map(
+        (label) => label.runes.any((rune) => rune > 0x7f)
+            ? 'xn--${_punycode(label)}'
+            : label,
+      )
+      .join('.');
+}
+
+/// RFC 3492, encoding only.
+String _punycode(String label) {
+  const base = 36, least = 1, most = 26, skew = 38, damp = 700;
+  String digit(int value) =>
+      String.fromCharCode(value < 26 ? 97 + value : 22 + value);
+  final input = label.runes.toList();
+  final out = StringBuffer();
+  for (final rune in input) {
+    if (rune < 0x80) out.writeCharCode(rune);
+  }
+  final basic = out.length;
+  var handled = basic;
+  if (basic > 0) out.write('-');
+  var n = 0x80, delta = 0, bias = 72;
+  while (handled < input.length) {
+    final next = input
+        .where((rune) => rune >= n)
+        .reduce((a, b) => a < b ? a : b);
+    delta += (next - n) * (handled + 1);
+    n = next;
+    for (final rune in input) {
+      if (rune < n) delta++;
+      if (rune != n) continue;
+      var q = delta;
+      for (var k = base; ; k += base) {
+        final t = k <= bias
+            ? least
+            : k >= bias + most
+            ? most
+            : k - bias;
+        if (q < t) break;
+        out.write(digit(t + (q - t) % (base - t)));
+        q = (q - t) ~/ (base - t);
+      }
+      out.write(digit(q));
+      delta = handled == basic ? delta ~/ damp : delta ~/ 2;
+      delta += delta ~/ (handled + 1);
+      var k = 0;
+      while (delta > ((base - least) * most) ~/ 2) {
+        delta ~/= base - least;
+        k += base;
+      }
+      bias = k + (base * delta) ~/ (delta + skew);
+      delta = 0;
+      handled++;
+    }
+    delta++;
+    n++;
+  }
+  return out.toString();
+}
+
 /// An address a reading copy may carry, in the form a browser gives it, or
 /// null. Web and Gopher addresses only, and none that carries a login.
 String? safeWebUrl(String? value, [Uri? base]) {
@@ -83,6 +163,9 @@ String? safeWebUrl(String? value, [Uri? base]) {
       uri.userInfo.isNotEmpty) {
     return null;
   }
+  final host = _asciiHost(uri.host);
+  if (host == null) return null;
+  if (host != uri.host) uri = uri.replace(host: host);
   if (uri.path.isEmpty) uri = uri.replace(path: '/');
   final result = uri.toString();
   if (result.length > 4096 || RegExp(r'[\x00-\x20\x7f]').hasMatch(result)) {
