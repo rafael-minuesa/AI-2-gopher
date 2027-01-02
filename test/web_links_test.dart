@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:ai_2_gopher/companion/client.dart';
 import 'package:ai_2_gopher/companion/library.dart';
 import 'package:ai_2_gopher/models/gopher_item.dart';
 import 'package:ai_2_gopher/screens/home_screen.dart';
+import 'package:ai_2_gopher/screens/web_library_screen.dart';
 import 'package:ai_2_gopher/services/app_state.dart';
 import 'package:ai_2_gopher/services/gopher_client.dart';
 import 'package:ai_2_gopher/services/web_fetch.dart';
@@ -58,6 +60,30 @@ class MenuClient extends GopherClient {
   }) async => menu;
 }
 
+/// A companion that holds what the app saved, and removes it when asked.
+class SavedClient extends CompanionClient {
+  final List<(String, Map<String, dynamic>)> saves;
+  SavedClient(this.saves)
+    : super(CompanionPaths('/unused', '/unused/socket'), '/unused');
+
+  @override
+  Future<Map<String, dynamic>> request(
+    Map<String, dynamic> message, {
+    bool start = false,
+  }) async {
+    if (message['action'] == 'remove') {
+      saves.removeWhere((save) => save.$1 == message['id']);
+    }
+    return {
+      'ok': true,
+      'pages': [
+        for (final (id, page) in saves)
+          {'id': id, 'title': page['title'], 'source': page['url']},
+      ],
+    };
+  }
+}
+
 GopherItem webLink(String url, [String label = 'A web link']) =>
     GopherItem.fromLine('h$label\tURL:$url\t127.0.0.1\t7070');
 
@@ -68,12 +94,14 @@ void main() {
   late AppState state;
   late List<(String, Map<String, dynamic>)> saves;
   String? saveFailure;
+  Completer<void>? saveHold;
 
   AppState make({GopherClient? client, SessionPages? pages}) => AppState(
     client: client ?? MenuClient(const []),
     web: web,
     pages: pages,
     savePage: (id, page) async {
+      await saveHold?.future;
       if (saveFailure != null) throw FormatException(saveFailure!);
       saves.add((id, page));
     },
@@ -89,6 +117,7 @@ void main() {
     opened = [];
     saves = [];
     saveFailure = null;
+    saveHold = null;
     web = FakeWeb()
       ..pages['https://example.org/a'] = page('A')
       ..pages['https://example.org/next'] = page('B', next: '/third')
@@ -352,6 +381,48 @@ void main() {
     },
   );
 
+  test('a save under way takes no second request', () async {
+    await state.navigateToItem(webLink('https://example.org/a'));
+    saveHold = Completer<void>();
+    final first = state.saveWebPage();
+    expect(state.webPage!.saving, isTrue);
+    expect(await state.saveWebPage(), isNull);
+    expect(await state.saveWebPage(), isNull);
+    saveHold!.complete();
+    expect(await first, isNull);
+    expect(saves.length, 1);
+    expect(state.webPage!.saving, isFalse);
+    expect(state.webPage!.saved, isTrue);
+
+    // Nor does one that ends in a failure leave the button stuck.
+    await state.navigateToItem(webLink('https://example.org/next'));
+    saveHold = Completer<void>();
+    saveFailure = 'No room';
+    final failing = state.saveWebPage();
+    saveHold!.complete();
+    expect(await failing, contains('No room'));
+    expect(state.webPage!.saving, isFalse);
+    expect(state.webPage!.saved, isFalse);
+  });
+
+  test('a copy removed from the library can be saved again at once', () async {
+    await state.navigateToItem(webLink('https://example.org/a'));
+    await state.saveWebPage();
+    final id = saves.single.$1;
+    await state.navigateToItem(webLink('https://example.org/next'));
+    await state.saveWebPage();
+    state.savedPageRemoved('00000000-0000-4000-8000-000000000000');
+    expect(state.webPage!.saved, isTrue);
+    state.savedPageRemoved(id);
+    expect(state.webPage!.saved, isTrue);
+    await state.goBack();
+    expect(state.webPage!.page.title, 'Page A');
+    expect(state.webPage!.saved, isFalse);
+    expect(await state.saveWebPage(), isNull);
+    expect(saves.length, 3);
+    expect(state.webPage!.saved, isTrue);
+  });
+
   test('the saved copy is one the library serves', () async {
     final folder = await Directory.systemTemp.createTemp('gopher-save-test');
     addTearDown(() => folder.delete(recursive: true));
@@ -491,6 +562,61 @@ void main() {
         ),
       );
       expect(button.onPressed, isNull);
+    });
+
+    testWidgets('the button waits while the page is being saved', (
+      tester,
+    ) async {
+      await show(tester, state);
+      await state.navigateToItem(webLink('https://example.org/a'));
+      await tester.pumpAndSettle();
+      saveHold = Completer<void>();
+      await tester.tap(find.text('Save page'));
+      await tester.pump();
+      TextButton button() => tester.widget<TextButton>(
+        find.ancestor(
+          of: find.text('Save page'),
+          matching: find.bySubtype<TextButton>(),
+        ),
+      );
+      expect(button().onPressed, isNull);
+      await tester.tap(find.text('Save page'), warnIfMissed: false);
+      await tester.pump();
+      saveHold!.complete();
+      await tester.pumpAndSettle();
+      expect(saves.length, 1);
+      expect(find.text('Saved'), findsOneWidget);
+    });
+
+    testWidgets('removing the copy in Saved web pages brings Save page back', (
+      tester,
+    ) async {
+      await show(tester, state);
+      await state.navigateToItem(webLink('https://example.org/a'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved'), findsOneWidget);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => WebLibraryScreen(client: SavedClient(saves)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Remove saved copy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(saves, isEmpty);
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Saved'), findsNothing);
+      await tester.tap(find.text('Save page'));
+      await tester.pumpAndSettle();
+      expect(saves.length, 1);
     });
 
     testWidgets(

@@ -646,7 +646,7 @@ class _SavedPageBar extends StatelessWidget {
         more: !state.canSavePages
             ? null
             : TextButton.icon(
-                onPressed: web.saved || state.isLoading
+                onPressed: web.saved || web.saving || state.isLoading
                     ? null
                     : () => _save(context),
                 icon: Icon(web.saved ? Icons.check : Icons.library_add),

@@ -54,6 +54,7 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
   }
 
   Future<void> _remove(Map<String, dynamic> page) async {
+    final state = context.read<AppState>();
     final remove = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -74,6 +75,7 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
     if (remove != true) return;
     try {
       await _client.request({'action': 'remove', 'id': page['id']});
+      state.savedPageRemoved('${page['id']}');
       await _load();
     } catch (error) {
       if (mounted) {

@@ -163,7 +163,10 @@ class AppState extends ChangeNotifier {
   /// after the app closes. Null when done, or else why it could not be.
   Future<String?> saveWebPage() async {
     final web = _webPage;
-    if (web == null || web.saved) return null;
+    // One request at a time: the companion may take a while to start.
+    if (web == null || web.saved || web.saving) return null;
+    web.saving = true;
+    _notify();
     try {
       final page = web.page.toSavedPage();
       final id = _savedIds[web.page.url] ??= _newPageId();
@@ -177,8 +180,7 @@ class AppState extends ChangeNotifier {
           'page': page,
         }, start: true);
       }
-      web.saved = true;
-      _notify();
+      web.savedAs = id;
       return null;
     } catch (error) {
       final text = error is FormatException
@@ -187,7 +189,20 @@ class AppState extends ChangeNotifier {
           ? error.message
           : '$error';
       return t.couldNotSavePage(text);
+    } finally {
+      web.saving = false;
+      _notify();
     }
+  }
+
+  /// A saved page was removed from the library. A copy of this session that
+  /// was saved as it can be saved again.
+  void savedPageRemoved(String id) {
+    _savedIds.removeWhere((_, saved) => saved == id);
+    for (final page in [..._pages.all, if (_webPage != null) _webPage!]) {
+      if (page.savedAs == id) page.savedAs = null;
+    }
+    _notify();
   }
 
   /// The web address that could not be shown here, for the browser to try.
