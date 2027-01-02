@@ -1,3 +1,4 @@
+import '../widgets/copyable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/app_state.dart';
@@ -152,7 +153,7 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: SelectableText(_error!),
+                  child: CopyableText(_error!),
                 ),
               if (_error != null)
                 TextButton(onPressed: _load, child: Text(t.tryAgain)),
