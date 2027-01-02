@@ -26,6 +26,12 @@ dependencies:
   # URL parsing
   url_launcher: ^6.2.2
 
+  # Web pages as text: the HTML parser, and the port of Mozilla Readability
+  # that gave the extension's article on every page it was compared on.
+  # Pinned, because it is a young package with one maintainer.
+  html: ^0.15.8
+  html_readability: 0.2.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

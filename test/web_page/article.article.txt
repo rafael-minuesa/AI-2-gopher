@@ -1,0 +1,50 @@
+A quieter way to read
+=====================
+https://fixture.test/guides/article
+
+By The Gopher team
+
+Reading on the web can be wonderfully useful. It can also be noisy. A consistent text interface lets the words take the lead, with simple links and a predictable way to move between documents. This paragraph is deliberately long enough to help an article extractor distinguish meaningful writing from a navigation menu.
+
+Keep the structure
+------------------
+
+Headings, paragraphs, code, and lists carry meaning. They should remain in a reading copy. Read the reference guide [1], jump to this section [2], or visit a Gopher menu [3].
+
+A local conversion can read the document that is already loaded, including useful text that a page has added after loading. It does not need an account or a remote processing service. The original page stays available whenever an interactive feature is needed.
+
+3. Choose a page.
+
+  - Keep meaningful links.
+
+4. Read without the clutter.
+
+if (quiet) {
+  read("text");
+}
+
+
+> Good navigation should feel familiar on every page.
+
+A small comparison
+
+View	Purpose
+Article	Main writing
+Links	Navigation
+
+[Image: A simple tree of document links]
+
+A HIDDEN SECRET
+
+Unsafe link Data link Credential link
+
+<img src=x onerror=alert(1)> stays ordinary text.
+
+Links
+-----
+[1] reference guide
+    https://fixture.test/reference#examples
+[2] this section
+    https://fixture.test/guides/article#details
+[3] a Gopher menu
+    gopher://example.org/1/

@@ -1,0 +1,15 @@
+قراءة هادئة
+===========
+https://fixture.test/guides/article
+
+قراءة هادئة
+===========
+
+نص عربي واضح للقراءة دون تشتيت.
+
+مرجع [1]
+
+Links
+-----
+[1] مرجع
+    https://fixture.test/reference

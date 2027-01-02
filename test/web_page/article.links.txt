@@ -1,0 +1,18 @@
+A quieter way to read
+=====================
+https://fixture.test/guides/article
+
+Links
+-----
+[1] reference guide
+    https://fixture.test/reference#examples
+[2] this section
+    https://fixture.test/guides/article#details
+[3] a Gopher menu
+    gopher://example.org/1/
+[4] Home
+    https://fixture.test/
+[5] Account
+    https://fixture.test/account
+[6] Privacy policy
+    https://fixture.test/privacy
