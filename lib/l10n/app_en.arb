@@ -279,5 +279,14 @@
       "status": {"type": "int"}
     }
   },
-  "webUnreachable": "Could not reach the site."
+  "webUnreachable": "Could not reach the site.",
+  "savePage": "Save page",
+  "pageSaved": "Saved",
+  "pageSavedToLibrary": "Saved. The page is in Saved web pages.",
+  "couldNotSavePage": "Could not save the page: {reason}",
+  "@couldNotSavePage": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  }
 }

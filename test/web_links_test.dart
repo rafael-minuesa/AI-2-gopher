@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:ai_2_gopher/companion/library.dart';
 import 'package:ai_2_gopher/models/gopher_item.dart';
 import 'package:ai_2_gopher/screens/home_screen.dart';
 import 'package:ai_2_gopher/services/app_state.dart';
@@ -64,11 +66,17 @@ void main() {
   late FakeWeb web;
   late List<Uri> opened;
   late AppState state;
+  late List<(String, Map<String, dynamic>)> saves;
+  String? saveFailure;
 
   AppState make({GopherClient? client, SessionPages? pages}) => AppState(
     client: client ?? MenuClient(const []),
     web: web,
     pages: pages,
+    savePage: (id, page) async {
+      if (saveFailure != null) throw FormatException(saveFailure!);
+      saves.add((id, page));
+    },
     convert: (html, url) async => convertWebPage(html, url),
     openUrl: (uri) async {
       opened.add(uri);
@@ -79,6 +87,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     opened = [];
+    saves = [];
+    saveFailure = null;
     web = FakeWeb()
       ..pages['https://example.org/a'] = page('A')
       ..pages['https://example.org/next'] = page('B', next: '/third')
@@ -297,6 +307,81 @@ void main() {
     },
   );
 
+  test('Save page keeps the copy, once, and again after Reload', () async {
+    expect(await state.saveWebPage(), isNull);
+    expect(saves, isEmpty);
+    await state.navigateToItem(webLink('https://example.org/a'));
+    expect(state.webPage!.saved, isFalse);
+    expect(await state.saveWebPage(), isNull);
+    final (id, saved) = saves.single;
+    expect(pageIdPattern.hasMatch(id), isTrue);
+    expect(checkedPage(saved), saved);
+    expect(saved['url'], 'https://example.org/a');
+    expect(saved['article'], state.currentContent);
+    expect(state.webPage!.saved, isTrue);
+    expect(await state.saveWebPage(), isNull);
+    expect(saves.length, 1);
+
+    // The other views are the same copy.
+    await state.showWebView(WebPageView.links);
+    expect(state.webPage!.saved, isTrue);
+
+    web.pages['https://example.org/a'] = page('A again');
+    await state.reload();
+    expect(state.webPage!.saved, isFalse);
+    expect(await state.saveWebPage(), isNull);
+    expect(saves.length, 2);
+    expect(saves.last.$1, id);
+    expect(saves.last.$2['title'], 'Page A again');
+
+    await state.navigateToItem(webLink('https://example.org/next'));
+    await state.saveWebPage();
+    expect(saves.last.$1, isNot(id));
+  });
+
+  test(
+    'a page that could not be saved says why and can be tried again',
+    () async {
+      await state.navigateToItem(webLink('https://example.org/a'));
+      saveFailure = 'The library contains 100 pages.';
+      expect(await state.saveWebPage(), contains('100 pages'));
+      expect(state.webPage!.saved, isFalse);
+      saveFailure = null;
+      expect(await state.saveWebPage(), isNull);
+      expect(state.webPage!.saved, isTrue);
+    },
+  );
+
+  test('the saved copy is one the library serves', () async {
+    final folder = await Directory.systemTemp.createTemp('gopher-save-test');
+    addTearDown(() => folder.delete(recursive: true));
+    final library = PageLibrary(folder.path);
+    await library.load();
+    state.dispose();
+    state = AppState(
+      client: MenuClient(const []),
+      web: web,
+      convert: (html, url) async => convertWebPage(html, url),
+      savePage: library.save,
+    );
+    await state.navigateToItem(webLink('https://example.org/a'));
+    expect(await state.saveWebPage(), isNull);
+    final id = library.pages.keys.single;
+    final again = PageLibrary(folder.path);
+    await again.load();
+    expect(again.unreadable, isEmpty);
+    final menu = again.response('/page/$id');
+    expect(menu, contains('iPage A\t'));
+    expect(
+      menu,
+      contains('h[1] the next page\tURL:https://example.org/next\t'),
+    );
+    expect(
+      again.response('/text/$id/article'),
+      contains('Paragraph 0 of page A'),
+    );
+  });
+
   group('in the window', () {
     Future<void> show(WidgetTester tester, AppState state) async {
       await tester.pumpWidget(
@@ -385,6 +470,27 @@ void main() {
       await tester.tap(find.text('Full page'));
       await tester.pumpAndSettle();
       expect(list(tester, TextView).pixels, 0);
+    });
+
+    testWidgets('Save page says it is saved and cannot be pressed twice', (
+      tester,
+    ) async {
+      await show(tester, state);
+      expect(find.text('Save page'), findsNothing);
+      await state.navigateToItem(webLink('https://example.org/a'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save page'));
+      await tester.pumpAndSettle();
+      expect(saves.length, 1);
+      expect(find.textContaining('Saved web pages'), findsOneWidget);
+      expect(find.text('Save page'), findsNothing);
+      final button = tester.widget<TextButton>(
+        find.ancestor(
+          of: find.text('Saved'),
+          matching: find.bySubtype<TextButton>(),
+        ),
+      );
+      expect(button.onPressed, isNull);
     });
 
     testWidgets(

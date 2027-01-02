@@ -1,8 +1,11 @@
+import 'dart:io' show FileSystemException;
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/gopher_item.dart';
 import 'export_text.dart';
 import 'gopher_client.dart';
+import 'native_companion.dart';
 import 'saved_page.dart';
 import 'storage_service.dart';
 import 'web_fetch.dart';
@@ -48,6 +51,7 @@ class AppState extends ChangeNotifier {
   final WebFetcher? _givenWeb;
   final Future<WebPage> Function(String html, Uri url) _convert;
   final SessionPages _pages;
+  final Future<void> Function(String id, Map<String, dynamic> page)? _savePage;
 
   AppState({
     GopherClient? client,
@@ -56,6 +60,7 @@ class AppState extends ChangeNotifier {
     WebFetcher? web,
     Future<WebPage> Function(String html, Uri url)? convert,
     SessionPages? pages,
+    Future<void> Function(String id, Map<String, dynamic> page)? savePage,
   }) : _client = client ?? GopherClient(),
        _storage = storage ?? StorageService(),
        _openUrl =
@@ -63,7 +68,8 @@ class AppState extends ChangeNotifier {
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication)),
        _givenWeb = web,
        _convert = convert ?? convertWebPageInBackground,
-       _pages = pages ?? SessionPages();
+       _pages = pages ?? SessionPages(),
+       _savePage = savePage;
 
   late final WebFetcher _web =
       _givenWeb ?? WebFetcher(language: appLocale.languageCode);
@@ -133,6 +139,55 @@ class AppState extends ChangeNotifier {
     final address = _currentAddress;
     if (_webPage == null || address == null || view == webView) return;
     await _load(_Visit(address, _currentTitle ?? '', view: view));
+  }
+
+  /// The saved pages are kept by the companion, which Linux has.
+  bool get canSavePages => _savePage != null || NativeCompanion.supported;
+
+  /// The library's name for each web page saved this session, by its
+  /// address: saving it again after Reload replaces that copy.
+  final _savedIds = <String, String>{};
+
+  static String _newPageId() {
+    final random = Random.secure();
+    final hex = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+        '${hex.substring(20)}';
+  }
+
+  /// Keeps the web page being shown among the saved pages, where it stays
+  /// after the app closes. Null when done, or else why it could not be.
+  Future<String?> saveWebPage() async {
+    final web = _webPage;
+    if (web == null || web.saved) return null;
+    try {
+      final page = web.page.toSavedPage();
+      final id = _savedIds[web.page.url] ??= _newPageId();
+      final save = _savePage;
+      if (save != null) {
+        await save(id, page);
+      } else {
+        await NativeCompanion.client.request({
+          'action': 'import',
+          'id': id,
+          'page': page,
+        }, start: true);
+      }
+      web.saved = true;
+      _notify();
+      return null;
+    } catch (error) {
+      final text = error is FormatException
+          ? error.message
+          : error is FileSystemException
+          ? error.message
+          : '$error';
+      return t.couldNotSavePage(text);
+    }
   }
 
   /// The web address that could not be shown here, for the browser to try.

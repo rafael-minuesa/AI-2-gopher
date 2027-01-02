@@ -7,6 +7,9 @@ class SessionPage {
   final String article;
   final String full;
 
+  /// This copy is in the library of saved pages.
+  bool saved = false;
+
   SessionPage(this.page)
     : article = page.plainText(WebPageView.article),
       full = page.plainText(WebPageView.page);
