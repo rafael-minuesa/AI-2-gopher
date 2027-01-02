@@ -9,6 +9,7 @@ import 'package:ai_2_gopher/screens/bookmarks_screen.dart';
 import 'package:ai_2_gopher/screens/home_screen.dart';
 import 'package:ai_2_gopher/services/app_state.dart';
 import 'package:ai_2_gopher/services/gopher_client.dart';
+import 'web_library_test.dart' show LibraryClient, openLibrary;
 import 'widgets_test.dart' show ChatClient;
 
 // The chat page of AI-2 0.43.1 with a saved conversation, as its server
@@ -137,6 +138,132 @@ void main() {
       'Delete bookmark Quux',
     });
     handle.dispose();
+  });
+
+  testWidgets('Clear address with keyboard', (tester) async {
+    await open(tester);
+    final button = find.widgetWithIcon(IconButton, Icons.clear);
+    bool focused() =>
+        Focus.of(tester.element(find.byIcon(Icons.clear))).hasPrimaryFocus;
+    for (var i = 0; i < 40 && !focused(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      isEmpty,
+    );
+    expect(button, findsNothing);
+  });
+
+  testWidgets('narrow menu has one accessible name', (tester) async {
+    await open(tester, size: const Size(420, 640));
+    final data = tester
+        .getSemantics(find.widgetWithIcon(IconButton, Icons.text_fields))
+        .getSemanticsData();
+    expect(data.label, 'Text size and find');
+    expect(data.tooltip, isEmpty);
+  });
+
+  testWidgets('removal distinguishes saved copies with the same title', (
+    tester,
+  ) async {
+    final client = LibraryClient();
+    const id = '22222222-2222-4222-8222-222222222222';
+    client.pages.add({
+      ...client.pages.first,
+      'id': id,
+      'source': 'https://example.org/other',
+      'url': 'gopher://127.0.0.1:7070/1/page/$id',
+    });
+    await openLibrary(tester, client);
+    final buttons = find.widgetWithIcon(IconButton, Icons.delete_outline);
+    expect(buttons, findsNWidgets(2));
+    expect(
+      tester.getSemantics(buttons.first).label,
+      isNot(tester.getSemantics(buttons.last).label),
+    );
+  });
+
+  testWidgets('deletion distinguishes bookmarks with the same title', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(client: ChatClient(const []));
+    addTearDown(state.dispose);
+    await state.init();
+    await state.addBookmark('Floodgap', 'gopher://gopher.floodgap.com/1/');
+    await state.addBookmark('Floodgap', 'gopher://gopher.quux.org/1/');
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: BookmarksScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(iconButtonNames(tester).toSet(), hasLength(2));
+    handle.dispose();
+  });
+
+  testWidgets('the question before deleting says which of two bookmarks with '
+      'one title', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(client: ChatClient(const []));
+    addTearDown(state.dispose);
+    await state.init();
+    await state.addBookmark('Floodgap', 'gopher://gopher.floodgap.com/1/');
+    await state.addBookmark('Floodgap', 'gopher://gopher.quux.org/1/');
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: BookmarksScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.delete).last);
+    await tester.pumpAndSettle();
+    final asked = tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('Floodgap'),
+          ),
+        )
+        .data!;
+    final address = state.bookmarks.last.url;
+    expect(asked, contains(address));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(state.bookmarks.map((b) => b.url), isNot(contains(address)));
+    expect(state.bookmarks, hasLength(1));
+  });
+
+  testWidgets('the question before removing says which of two saved copies '
+      'with one title', (tester) async {
+    final client = LibraryClient();
+    const id = '22222222-2222-4222-8222-222222222222';
+    client.pages.add({
+      ...client.pages.first,
+      'id': id,
+      'source': 'https://example.org/other',
+      'url': 'gopher://127.0.0.1:7070/1/page/$id',
+    });
+    await openLibrary(tester, client);
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.delete_outline).last,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('https://example.org/other'),
+      ),
+      findsOneWidget,
+    );
   });
 
   group('by keyboard alone', () {

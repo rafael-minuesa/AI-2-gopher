@@ -58,6 +58,11 @@ class _AddressBarState extends State<AddressBar> {
                             icon: Icons.clear,
                             onPressed: () {
                               _controller.clear();
+                              // Back in the field, to type the next address.
+                              // Left on a button that is gone with the text,
+                              // the field would take the page's address
+                              // again the moment it is built.
+                              _focusNode.requestFocus();
                               setState(() {});
                             },
                           )

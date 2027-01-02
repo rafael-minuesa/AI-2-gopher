@@ -58,7 +58,7 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.removeSavedCopyQuestion),
-        content: Text(page['title'] as String),
+        content: Text(_name(page)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -82,6 +82,14 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
         });
       }
     }
+  }
+
+  /// What a saved copy is called where it is removed: its title, with where
+  /// it came from when another copy has the same title.
+  String _name(Map<String, dynamic> page) {
+    final title = page['title'] as String;
+    final shared = _pages.where((p) => (p as Map)['title'] == title).length > 1;
+    return shared ? '$title, ${page['source']}' : title;
   }
 
   Future<void> _stop() async {
@@ -160,7 +168,7 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
                             },
                       trailing: NamedIconButton(
                         icon: Icons.delete_outline,
-                        name: t.removeSavedCopyNamed(page['title'] as String),
+                        name: t.removeSavedCopyNamed(_name(page)),
                         tooltip: t.removeSavedCopy,
                         onPressed: () => _remove(page),
                       ),

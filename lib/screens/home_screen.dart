@@ -118,8 +118,14 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [
             if (narrow)
               PopupMenuButton<VoidCallback>(
-                icon: Icon(Icons.text_fields, semanticLabel: t.textAndFind),
-                tooltip: t.textAndFind,
+                // Named once: by its label, which every platform reads. The
+                // tooltip would be the same words a second time.
+                icon: Tooltip(
+                  message: t.textAndFind,
+                  excludeFromSemantics: true,
+                  child: Icon(Icons.text_fields, semanticLabel: t.textAndFind),
+                ),
+                tooltip: '',
                 onSelected: (action) => action(),
                 itemBuilder: (_) => [
                   PopupMenuItem(

@@ -38,7 +38,17 @@ class BookmarksScreen extends StatelessWidget {
           itemCount: state.bookmarks.length,
           itemBuilder: (context, index) {
             final bookmark = state.bookmarks[index];
-            return _BookmarkItem(bookmark: bookmark);
+            return _BookmarkItem(
+              bookmark: bookmark,
+              // Two with one title are told apart by their addresses.
+              name:
+                  state.bookmarks
+                          .where((b) => b.title == bookmark.title)
+                          .length >
+                      1
+                  ? '${bookmark.title}, ${bookmark.url}'
+                  : bookmark.title,
+            );
           },
         );
       },
@@ -49,7 +59,11 @@ class BookmarksScreen extends StatelessWidget {
 class _BookmarkItem extends StatelessWidget {
   final Bookmark bookmark;
 
-  const _BookmarkItem({required this.bookmark});
+  /// What the bookmark is called where it is deleted: its title, with its
+  /// address when another bookmark has the same title.
+  final String name;
+
+  const _BookmarkItem({required this.bookmark, required this.name});
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +75,7 @@ class _BookmarkItem extends StatelessWidget {
         style: Theme.of(context).textTheme.bodySmall,
       ),
       trailing: NamedIconButton(
-        name: t.deleteBookmarkNamed(bookmark.title),
+        name: t.deleteBookmarkNamed(name),
         tooltip: t.deleteBookmark,
         icon: Icons.delete,
         onPressed: () => _confirmDelete(context),
@@ -77,7 +91,7 @@ class _BookmarkItem extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.deleteBookmark),
-        content: Text(t.removeFromBookmarks(bookmark.title)),
+        content: Text(t.removeFromBookmarks(name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
