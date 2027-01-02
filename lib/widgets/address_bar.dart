@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../l10n/l10n.dart';
+import 'named_icon_button.dart';
 
 class AddressBar extends StatefulWidget {
   const AddressBar({super.key});
@@ -52,8 +53,9 @@ class _AddressBarState extends State<AddressBar> {
                     hintText: t.enterUrl,
                     prefixIcon: const Icon(Icons.public),
                     suffixIcon: _controller.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
+                        ? NamedIconButton(
+                            name: t.clearAddress,
+                            icon: Icons.clear,
                             onPressed: () {
                               _controller.clear();
                               setState(() {});

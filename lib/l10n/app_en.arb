@@ -111,6 +111,23 @@
   "answerStopped": "The answer stopped before it finished",
   "workingOnThisComputer": "This computer is working on it. Please wait.",
   "conversationUpdated": "The conversation has changed.",
+  "clearAddress": "Clear address",
+  "deleteBookmarkNamed": "Delete bookmark {title}",
+  "removeSavedCopyNamed": "Remove saved copy of {title}",
+  "@deleteBookmarkNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@removeSavedCopyNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "conversationOpened": "Saved conversation: {title}\nReview answer reads it one paragraph at a time.",
   "conversationOpenedUntitled": "Saved conversation. Review answer reads it one paragraph at a time.",
   "@conversationOpened": {

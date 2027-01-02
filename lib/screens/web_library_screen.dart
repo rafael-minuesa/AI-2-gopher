@@ -5,6 +5,7 @@ import '../services/saved_page.dart';
 import '../services/native_companion.dart';
 import '../companion/client.dart';
 import '../l10n/l10n.dart';
+import '../widgets/named_icon_button.dart';
 
 class WebLibraryScreen extends StatefulWidget {
   final CompanionClient? client;
@@ -106,10 +107,10 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
     appBar: AppBar(
       title: Text(t.savedWebPages),
       actions: [
-        IconButton(
+        NamedIconButton(
           onPressed: _loading ? null : _load,
-          icon: const Icon(Icons.refresh),
-          tooltip: t.refreshLibrary,
+          icon: Icons.refresh,
+          name: t.refreshLibrary,
         ),
         TextButton(
           onPressed: _loading || _error != null ? null : _stop,
@@ -157,8 +158,9 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
                                 title: page['title'] as String,
                               );
                             },
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
+                      trailing: NamedIconButton(
+                        icon: Icons.delete_outline,
+                        name: t.removeSavedCopyNamed(page['title'] as String),
                         tooltip: t.removeSavedCopy,
                         onPressed: () => _remove(page),
                       ),

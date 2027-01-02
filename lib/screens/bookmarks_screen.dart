@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../services/storage_service.dart';
 import '../l10n/l10n.dart';
+import '../widgets/named_icon_button.dart';
 
 class BookmarksScreen extends StatelessWidget {
   const BookmarksScreen({super.key});
@@ -59,8 +60,10 @@ class _BookmarkItem extends StatelessWidget {
         bookmark.url,
         style: Theme.of(context).textTheme.bodySmall,
       ),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete),
+      trailing: NamedIconButton(
+        name: t.deleteBookmarkNamed(bookmark.title),
+        tooltip: t.deleteBookmark,
+        icon: Icons.delete,
         onPressed: () => _confirmDelete(context),
       ),
       onTap: () {
