@@ -9,6 +9,7 @@ import 'native_companion.dart';
 import 'saved_page.dart';
 import 'storage_service.dart';
 import 'web_fetch.dart';
+import 'web_notice.dart';
 import 'web_page.dart';
 import 'web_session.dart';
 import '../l10n/l10n.dart';
@@ -26,6 +27,9 @@ class _Visit {
 
   /// Where the reader was on this page when it was left.
   PagePlace? place;
+
+  /// What this visit found in place of a web page to read.
+  WebNotice? notice;
   _Visit(this.address, this.title, {this.view = WebPageView.article});
 
   /// The web address of a link that is one, in the form menus carry it.
@@ -91,6 +95,7 @@ class AppState extends ChangeNotifier {
   GopherRequest? _request;
   WebRequest? _webRequest;
   SessionPage? _webPage;
+  WebNotice? _webNotice;
   (int, PagePlace)? _noted;
   int _requestId = 0;
   bool _disposed = false;
@@ -205,10 +210,19 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
-  /// The web address that could not be shown here, for the browser to try.
-  Uri? get browserFallback {
-    final url = _error == null ? null : _retryVisit?.webUrl;
-    return url != null && _isWeb(url) ? url : null;
+  /// What is shown in place of a web page that could not be read. It is a
+  /// page of its own, so Back goes to the page the link was on.
+  WebNotice? get webNotice => _webNotice;
+
+  /// Shows what was made of the page all the same, as any reading copy.
+  Future<void> readRecovered() async {
+    final notice = _webNotice;
+    final recovered = notice?.recovered;
+    if (notice == null || recovered == null || _navigationIndex < 0) return;
+    final visit = _navigationHistory[_navigationIndex];
+    _pages.put(notice.url, recovered);
+    visit.notice = null;
+    await _load(visit, historyIndex: _navigationIndex);
   }
 
   static bool _isWeb(Uri url) =>
@@ -512,31 +526,51 @@ class AppState extends ChangeNotifier {
       List<GopherItem>? menu;
       String? content;
       SessionPage? web;
+      WebNotice? notice;
       if (address.type == GopherItemType.html &&
           address.selector.startsWith('URL:')) {
         final url = visit.webUrl;
         if (url == null || !_isWeb(url)) {
           throw GopherException(t.onlyWebLinks);
         }
-        // Back and Forward show the copy made earlier. Reload makes another.
-        web = fresh ? null : _pages[url];
-        if (web == null) {
+        // Back and Forward show what was found earlier. Reload asks again.
+        notice = fresh ? null : visit.notice;
+        web = fresh || notice != null ? null : _pages[url];
+        if (web == null && notice == null) {
           final download = WebRequest();
           _webRequest = download;
-          final got = await _web.fetch(url, request: download);
-          if (id != _requestId || _disposed) return;
-          final page = await _convert(got.html, got.url);
-          if (id != _requestId || _disposed) return;
-          web = SessionPage(page);
-          _pages.put(url, web);
+          String? html;
+          try {
+            final got = await _web.fetch(url, request: download);
+            if (id != _requestId || _disposed) return;
+            html = got.html;
+            final page = await _convert(got.html, got.url);
+            if (id != _requestId || _disposed) return;
+            notice = noticeForPage(got.html, url, page);
+            if (notice == null) {
+              web = SessionPage(page);
+              _pages.put(url, web);
+            }
+          } on WebFetchException catch (error) {
+            if (id != _requestId || _disposed) return;
+            notice = noticeForDownload(error, url);
+            if (notice == null) rethrow;
+          } on WebPageException catch (error) {
+            if (id != _requestId || _disposed) return;
+            notice = noticeForConversion(error, html ?? '', url);
+            if (notice == null) rethrow;
+          }
         }
-        if (visit.view == WebPageView.links) {
+        visit.notice = notice;
+        if (web == null) {
+          // The notice is the page.
+        } else if (visit.view == WebPageView.links) {
           menu = web.menu(address, t.links);
         } else {
           content = web.text(visit.view);
         }
       }
-      switch (web == null ? address.type : null) {
+      switch (web == null && notice == null ? address.type : null) {
         case null:
           break;
         case GopherItemType.directory:
@@ -593,6 +627,7 @@ class AppState extends ChangeNotifier {
       _partialMenu = null;
       _currentContent = content;
       _webPage = web;
+      _webNotice = notice;
       _isLoading = false;
       _retryVisit = null;
       _notify();
@@ -601,6 +636,7 @@ class AppState extends ChangeNotifier {
       // would ask it again when opened. So does a web page opened from a
       // link, which is kept for this session only.
       if (web != null ||
+          notice != null ||
           address.isLocalQuestion ||
           address.isLocalChat ||
           address.isLocalChatMenu) {
@@ -617,11 +653,8 @@ class AppState extends ChangeNotifier {
       if (id != _requestId || _disposed) return;
       _error = switch (e) {
         GopherException() => e.message,
-        WebFetchException() => _downloadError(e),
-        WebPageException() =>
-          e.failure == WebPageFailure.notWeb
-              ? t.onlyWebLinks
-              : t.webNoReadingCopy,
+        // The others are a notice, which is a page and no error.
+        WebFetchException() || WebPageException() => t.onlyWebLinks,
         _ => t.couldNotLoadPage('$e'),
       };
       // What already arrived stays on screen, above the error.
@@ -629,17 +662,6 @@ class AppState extends ChangeNotifier {
       _notify();
     }
   }
-
-  String _downloadError(WebFetchException error) => switch (error.failure) {
-    WebFetchFailure.notWeb => t.onlyWebLinks,
-    WebFetchFailure.unreachable => t.webUnreachable,
-    WebFetchFailure.timedOut => t.connectionTimedOut,
-    WebFetchFailure.status => t.webSiteError(error.status ?? 0),
-    WebFetchFailure.notHtml || WebFetchFailure.encoding => t.webNotAPage,
-    WebFetchFailure.tooLarge => t.responseTooLarge,
-    WebFetchFailure.redirects => t.webUnreachable,
-    WebFetchFailure.cancelled => t.requestCancelled,
-  };
 
   /// The buttons of a saved page need its menu, which a text view of it has
   /// not fetched. Without it they just lack Original page.

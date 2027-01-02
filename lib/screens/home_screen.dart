@@ -15,6 +15,7 @@ import '../widgets/chat_view.dart';
 import '../widgets/find_bar.dart';
 import '../widgets/menu_view.dart';
 import '../widgets/text_view.dart';
+import '../widgets/web_notice_view.dart';
 import 'bookmarks_screen.dart';
 import 'history_screen.dart';
 import 'web_landing_page.dart';
@@ -513,15 +514,6 @@ class BrowserTab extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
                           const SizedBox(height: 16),
-                          if (state.browserFallback != null)
-                            ElevatedButton.icon(
-                              onPressed: () => _openInBrowser(
-                                context,
-                                state.browserFallback!,
-                              ),
-                              icon: const Icon(Icons.open_in_browser),
-                              label: Text(t.openInBrowser),
-                            ),
                           if (state.canRetry)
                             ElevatedButton(
                               onPressed: state.retry,
@@ -534,6 +526,13 @@ class BrowserTab extends StatelessWidget {
                         ],
                       ),
                     ),
+                  );
+                }
+
+                if (state.webNotice != null) {
+                  return WebNoticeView(
+                    key: ValueKey(state.pageId),
+                    notice: state.webNotice!,
                   );
                 }
 
@@ -612,13 +611,6 @@ class BrowserTab extends StatelessWidget {
   }
 }
 
-/// The browser gets a web address. Said when it could not be started.
-Future<void> _openInBrowser(BuildContext context, Uri url) async {
-  final messenger = ScaffoldMessenger.of(context);
-  if (await context.read<AppState>().openInBrowser(url)) return;
-  messenger.showSnackBar(SnackBar(content: Text(t.couldNotOpenBrowser)));
-}
-
 /// Article, Full page, Links and the original page, as in the browser
 /// extension's reader: on a page saved from the browser, and on a web page
 /// opened from a link.
@@ -643,7 +635,7 @@ class _SavedPageBar extends StatelessWidget {
                 SavedView.page => WebPageView.page,
                 SavedView.links => WebPageView.links,
               }),
-        onOriginal: () => _openInBrowser(context, Uri.parse(web.page.url)),
+        onOriginal: () => openInBrowser(context, Uri.parse(web.page.url)),
         more: !state.canSavePages
             ? null
             : TextButton.icon(
@@ -666,7 +658,7 @@ class _SavedPageBar extends StatelessWidget {
       onView: state.isLoading
           ? null
           : (view) => state.navigate(saved.urlOf(view)),
-      onOriginal: url == null ? null : () => _openInBrowser(context, url),
+      onOriginal: url == null ? null : () => openInBrowser(context, url),
     );
   }
 
