@@ -51,7 +51,7 @@ class AppState extends ChangeNotifier {
   int _requestId = 0;
   bool _disposed = false;
   _Visit? _retryVisit;
-  int? _reviewPlace;
+  String? _reviewPlace;
   int _reviewPlaceAt = -1;
   int? _retryIndex;
   SavedPageInfo? _savedInfo;
@@ -250,16 +250,17 @@ class AppState extends ChangeNotifier {
     await navigate(SavedPage.opening(url));
   }
 
-  /// Opens a link met while going through the conversation, and keeps the
-  /// place, so that coming back to this page goes on from it.
-  Future<void> openFromReview(GopherItem item, int place) {
-    _reviewPlace = place;
+  /// Opens a link met while going through the conversation, and keeps which
+  /// one, so that coming back to this page goes on from it. Not its number:
+  /// the conversation may have changed by then.
+  Future<void> openFromReview(GopherItem item) {
+    _reviewPlace = item.toUrl();
     _reviewPlaceAt = _navigationIndex;
     return navigateToItem(item);
   }
 
-  /// The place kept by [openFromReview], once its page is shown again.
-  int? get reviewPlace =>
+  /// The link kept by [openFromReview], once its page is shown again.
+  String? get reviewPlace =>
       _reviewPlace != null &&
           !_isLoading &&
           _error == null &&
@@ -269,7 +270,7 @@ class AppState extends ChangeNotifier {
       : null;
 
   /// Taken up once: the page goes on from it, and then no longer has it.
-  int? takeReviewPlace() {
+  String? takeReviewPlace() {
     final place = reviewPlace;
     if (place != null) _reviewPlace = null;
     return place;

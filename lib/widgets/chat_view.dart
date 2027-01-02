@@ -207,8 +207,10 @@ class _ChatViewState extends State<ChatView> {
     final review = state.isLoading ? const Review([], 0) : Review.of(items);
     _incomplete = state.error != null && state.partialMenu != null;
     // Back from a link opened in review: on from that link.
-    final place = _reviewing == null ? state.takeReviewPlace() : null;
-    if (place != null && place < review.parts.length) {
+    final link = _reviewing == null ? state.takeReviewPlace() : null;
+    if (link != null && !review.isEmpty) {
+      // The same link, wherever it is now. Gone, the answer it belonged to.
+      final place = review.placeOf(link) ?? review.start;
       _reviewing = place;
       _reviewPage = state.pageId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -309,8 +311,7 @@ class _ChatViewState extends State<ChatView> {
                     ),
                     if (at.isLink)
                       OutlinedButton(
-                        onPressed: () =>
-                            state.openFromReview(at.link!, _reviewing!),
+                        onPressed: () => state.openFromReview(at.link!),
                         child: Text(t.reviewOpenLink),
                       ),
                     OutlinedButton(
@@ -424,7 +425,14 @@ class _ChatViewState extends State<ChatView> {
           if (state.canRetry)
             OutlinedButton(onPressed: state.retry, child: Text(t.retry)),
           const SizedBox(width: 8),
-          OutlinedButton(onPressed: state.clearError, child: Text(t.dismiss)),
+          OutlinedButton(
+            onPressed: () {
+              // What arrived goes with it: nothing of it is read after that.
+              if (_incomplete) _leaveReview();
+              state.clearError();
+            },
+            child: Text(t.dismiss),
+          ),
         ],
       ),
     );

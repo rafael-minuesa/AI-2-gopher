@@ -95,12 +95,21 @@ class Review {
     return Review(parts, start == null || start > last ? last : start);
   }
 
-  /// A topic of a Knowledge Pack, or a choice the chat put to the person.
+  /// A topic of a Knowledge Pack, a choice the chat put to the person, or
+  /// its offer to put the question to one Knowledge Pack.
   /// The page's other menus are the same after every answer.
   static bool _belongsToAnswer(GopherItem item) =>
       item.type == GopherItemType.directory &&
       item.address.isLoopback &&
       item.displayText.trim().isNotEmpty &&
       (item.selector.startsWith('/topic/') ||
-          item.selector.startsWith('/chat/'));
+          item.selector.startsWith('/chat/') ||
+          item.selector.startsWith('/asked/'));
+
+  /// Where a link is among the parts, by where it leads, or null when the
+  /// page no longer has it.
+  int? placeOf(String url) {
+    final at = parts.indexWhere((part) => part.link?.toUrl() == url);
+    return at < 0 ? null : at;
+  }
 }

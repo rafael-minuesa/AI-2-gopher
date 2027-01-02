@@ -102,7 +102,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
-      final client = ChatClient(_fromPack);
+      final client = ChatClient([..._fromPack]);
       final state = AppState(client: client);
       addTearDown(state.dispose);
       await state.init();
@@ -122,6 +122,78 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 700));
     }
+
+    test('a Knowledge Pack offer belongs to the answer', () {
+      final offer = _menu('Ask "First Aid" this question', '/asked/k');
+      final parts = Review.of([_info('An offer.'), _box, offer]).parts;
+      expect(parts.last.link, same(offer));
+    });
+
+    testWidgets('Back follows the same link after the saved chat changes', (
+      tester,
+    ) async {
+      final (client, state) = await open(tester);
+      await tester.tap(find.text('Review answer'));
+      await settled(tester);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open link'));
+      await tester.pumpAndSettle();
+      final changed = _info('An additional paragraph.');
+      client.first.insert(4, changed);
+
+      said.clear();
+      await state.goBack();
+      await settled(tester);
+      expect(said.single.$1, contains('Link: Read the complete topic [1]'));
+      expect(find.text('Open link'), findsOneWidget);
+    });
+
+    testWidgets('a link that is gone on return gives way to the answer', (
+      tester,
+    ) async {
+      final (client, state) = await open(tester);
+      await tester.tap(find.text('Review answer'));
+      await settled(tester);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open link'));
+      await tester.pumpAndSettle();
+      client.first.removeWhere((item) => item.selector.startsWith('/topic/'));
+
+      said.clear();
+      await state.goBack();
+      await settled(tester);
+      expect(said.single.$1, '2 of 2. Press firmly on the wound [1].');
+      expect(find.text('Open link'), findsNothing);
+      expect(find.text('Previous'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Dismiss cancels pending speech for a discarded partial answer',
+      (tester) async {
+        final (client, state) = await open(tester);
+        unawaited(state.askChat('one'));
+        await tester.pump();
+        client.partial!([
+          _info('> one'),
+          _status('Processing ...'),
+          _info('Discarded fragment'),
+        ]);
+        client.fail(GopherException('Connection lost'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Review answer'));
+        await tester.pump();
+        said.clear();
+        await tester.tap(find.text('Dismiss'));
+        await settled(tester);
+        expect(
+          said.map((s) => s.$1),
+          isNot(contains(contains('Discarded fragment'))),
+        );
+        expect(find.text('Review answer'), findsOneWidget);
+      },
+    );
 
     testWidgets('a link is read as one, and only a link can be opened', (
       tester,
