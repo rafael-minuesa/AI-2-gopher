@@ -535,6 +535,8 @@ class BrowserTab extends StatelessWidget {
                         child: MenuView(
                           key: ValueKey(state.pageId),
                           items: state.shownMenu!,
+                          conversations:
+                              state.currentAddress?.isLocalChatMenu ?? false,
                         ),
                       ),
                     ],
