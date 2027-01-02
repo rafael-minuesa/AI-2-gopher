@@ -53,7 +53,11 @@ class _MenuViewState extends State<MenuView> {
         .join('\n');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_startAt != null) _start.requestFocus();
+      if (_startAt != null) {
+        // A distant row needs to be built before it can receive focus.
+        if (_start.context == null) _finder.goTo(_startAt!);
+        _start.requestFocus();
+      }
       // A screen reader names what the focus lands on. Said at the same
       // moment the heading would be cut off by that, so it waits its turn.
       _heading = Timer(_afterFocus, () {
@@ -63,8 +67,8 @@ class _MenuViewState extends State<MenuView> {
   }
 
   /// The conversation last chosen here, if the list still has it, or else
-  /// the first one, or else the way to start one. Never anything else: what
-  /// remains on such a page deletes.
+  /// the first one, or else the way to start one. On a deletion prompt,
+  /// the link back to the list keeps all conversations.
   static int? _whereToStart(List<GopherItem> items, String? chosen) {
     bool opens(GopherItem item) =>
         item.type == GopherItemType.search && item.address.isLocalChat;
@@ -75,6 +79,14 @@ class _MenuViewState extends State<MenuView> {
         : items.indexWhere((i) => saved(i) && i.selector == chosen);
     if (at < 0) at = items.indexWhere(saved);
     if (at < 0) at = items.indexWhere(opens);
+    if (at < 0) {
+      at = items.indexWhere(
+        (item) =>
+            item.type == GopherItemType.directory &&
+            item.address.isLoopback &&
+            item.selector == '/chats',
+      );
+    }
     return at < 0 ? null : at;
   }
 

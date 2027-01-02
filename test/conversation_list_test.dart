@@ -174,7 +174,65 @@ void main() {
     });
     expect(said, [('Delete all conversations?', false)]);
     expect(focused(tester, 'Yes, delete'), isFalse);
-    expect(focused(tester, 'No, keep them'), isFalse);
+    expect(focused(tester, 'No, keep them'), isTrue);
+  });
+
+  testWidgets('Back restores a saved conversation below the first screen', (
+    tester,
+  ) async {
+    final (_, state) = await open(tester, list, {
+      '/chats': [
+        _info('Earlier conversations'),
+        _info(''),
+        for (var n = 1; n <= 50; n++)
+          _chat(
+            'Conversation $n',
+            '/chat/${n.toRadixString(16).padLeft(16, '0')}',
+          ),
+        _info(''),
+        _chat('Start a new conversation', '/chat'),
+        _menu('Delete all conversations', '/chats/forget/all'),
+      ],
+    });
+    final target = find.text('Conversation 40');
+    await tester.scrollUntilVisible(
+      target,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await settled(tester);
+    expect(find.text('An answer.'), findsOneWidget);
+    await state.goBack();
+    await settled(tester);
+    expect(target.hitTestable(), findsOneWidget);
+    expect(focused(tester, 'Conversation 40'), isTrue);
+  });
+
+  testWidgets('single deletion starts on Keep and Enter returns to the list', (
+    tester,
+  ) async {
+    const path = '/chats/forget/aa';
+    final (_, state) = await open(tester, 'gopher://127.0.0.1:7071/1$path', {
+      path: [
+        _info('Delete this conversation?'),
+        _info(''),
+        _menu('Yes, delete', '$path/yes'),
+        _menu('No, keep it', '/chats'),
+      ],
+      '/chats': _list(),
+    });
+    expect(said, [('Delete this conversation?', false)]);
+    expect(focused(tester, 'No, keep it'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settled(tester);
+    expect(state.currentAddress!.selector, '/chats');
   });
 
   testWidgets('after deleting, both lines are said and the focus is safe', (
