@@ -508,7 +508,7 @@ void main() {
     );
     expect(opened, isEmpty);
     expect(links.error, contains('HTTP and HTTPS'));
-    expect(links.browserFallback, isNull);
+    expect(links.webNotice, isNull);
     expect(
       await links.openInBrowser(Uri.parse('javascript:alert(1)')),
       isFalse,

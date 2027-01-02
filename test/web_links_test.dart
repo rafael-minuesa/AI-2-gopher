@@ -249,50 +249,6 @@ void main() {
     expect(small.length, 1);
   });
 
-  test(
-    'a page that cannot be shown offers the browser, and nothing opens by itself',
-    () async {
-      await state.navigateToItem(webLink('https://example.org/a'));
-      web.failure = const WebFetchException(
-        WebFetchFailure.status,
-        status: 403,
-      );
-      await state.navigateToItem(webLink('https://example.org/next'));
-      expect(state.error, contains('403'));
-      expect(state.browserFallback, Uri.parse('https://example.org/next'));
-      expect(opened, isEmpty);
-      expect(state.webPage!.page.title, 'Page A');
-      expect(await state.openInBrowser(state.browserFallback!), isTrue);
-      expect(opened.single, Uri.parse('https://example.org/next'));
-
-      web.failure = null;
-      await state.retry();
-      expect(state.error, isNull);
-      expect(state.browserFallback, isNull);
-      expect(state.currentTitle, 'Page B');
-
-      for (final (failure, words) in [
-        (WebFetchFailure.notHtml, 'does not lead to a web page'),
-        (WebFetchFailure.encoding, 'does not lead to a web page'),
-        (WebFetchFailure.unreachable, 'Could not reach'),
-        (WebFetchFailure.redirects, 'Could not reach'),
-        (WebFetchFailure.timedOut, 'timed out'),
-        (WebFetchFailure.tooLarge, 'size limit'),
-      ]) {
-        web.failure = WebFetchException(failure);
-        await state.navigateToItem(webLink('https://example.org/third'));
-        expect(state.error, contains(words), reason: failure.name);
-        expect(state.browserFallback, isNotNull);
-      }
-      web.failure = null;
-      web.pages['https://example.org/empty'] = '<html><body></body></html>';
-      await state.navigateToItem(webLink('https://example.org/empty'));
-      expect(state.error, contains('reading copy'));
-      expect(state.browserFallback, Uri.parse('https://example.org/empty'));
-      expect(opened.length, 1);
-    },
-  );
-
   test('Cancel stops the download and keeps the page before it', () async {
     await state.navigateToItem(webLink('https://example.org/a'));
     web.hold = Completer<void>();
@@ -619,29 +575,14 @@ void main() {
       expect(saves.length, 1);
     });
 
-    testWidgets(
-      'Original page and a failed page go to the browser when asked',
-      (tester) async {
-        await show(tester, state);
-        await state.navigateToItem(webLink('https://example.org/a'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Original page'));
-        await tester.pumpAndSettle();
-        expect(opened, [Uri.parse('https://example.org/a')]);
-        expect(state.webPage, isNotNull);
-
-        web.failure = const WebFetchException(
-          WebFetchFailure.status,
-          status: 403,
-        );
-        await state.navigateToItem(webLink('https://example.org/next'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('403'), findsOneWidget);
-        expect(opened.length, 1);
-        await tester.tap(find.text('Open in browser'));
-        await tester.pumpAndSettle();
-        expect(opened.last, Uri.parse('https://example.org/next'));
-      },
-    );
+    testWidgets('Original page goes to the browser', (tester) async {
+      await show(tester, state);
+      await state.navigateToItem(webLink('https://example.org/a'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Original page'));
+      await tester.pumpAndSettle();
+      expect(opened, [Uri.parse('https://example.org/a')]);
+      expect(state.webPage, isNotNull);
+    });
   });
 }

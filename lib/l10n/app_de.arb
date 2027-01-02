@@ -141,5 +141,10 @@
   "savePage": "Seite speichern",
   "pageSaved": "Gespeichert",
   "pageSavedToLibrary": "Gespeichert. Die Seite steht unter „Gespeicherte Webseiten“.",
-  "couldNotSavePage": "Die Seite konnte nicht gespeichert werden: {reason}"
+  "couldNotSavePage": "Die Seite konnte nicht gespeichert werden: {reason}",
+  "noticeNeedsJavaScript": "Diese Seite baut ihren Text mit JavaScript auf, das Gopher nicht ausführt.",
+  "noticeSignIn": "Diese Seite verlangt eine Anmeldung. Gopher meldet sich nicht bei Websites an.",
+  "noticeBlocked": "Diese Website hat Gopher nicht erlaubt, diese Seite zu lesen.",
+  "noticeOpenHint": "Sie kann im Browser geöffnet werden.",
+  "showRecovered": "Anzeigen, was Gopher lesen konnte"
 }

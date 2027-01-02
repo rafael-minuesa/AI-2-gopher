@@ -141,5 +141,10 @@
   "savePage": "Guardar página",
   "pageSaved": "Guardada",
   "pageSavedToLibrary": "Guardada. La página está en «Páginas web guardadas».",
-  "couldNotSavePage": "No se ha podido guardar la página: {reason}"
+  "couldNotSavePage": "No se ha podido guardar la página: {reason}",
+  "noticeNeedsJavaScript": "Esta página genera su texto con JavaScript, que Gopher no ejecuta.",
+  "noticeSignIn": "Esta página pide iniciar sesión. Gopher no inicia sesión en sitios web.",
+  "noticeBlocked": "Este sitio no ha permitido a Gopher leer esta página.",
+  "noticeOpenHint": "Se puede abrir en el navegador.",
+  "showRecovered": "Mostrar lo que Gopher ha podido leer"
 }
