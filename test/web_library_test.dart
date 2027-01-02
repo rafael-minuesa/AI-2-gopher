@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_2_gopher/companion/client.dart';
 import 'package:ai_2_gopher/screens/web_library_screen.dart';
+import 'package:ai_2_gopher/services/app_state.dart';
+import 'package:provider/provider.dart';
 
 class LibraryClient extends CompanionClient {
   LibraryClient()
@@ -32,26 +34,33 @@ class LibraryClient extends CompanionClient {
 }
 
 Future<void> openLibrary(WidgetTester tester, LibraryClient client) async {
+  final state = AppState();
+  addTearDown(state.dispose);
   await tester.pumpWidget(
-    MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => WebLibraryScreen(client: client),
-              ),
-            ),
-            child: const Text('Open library'),
-          ),
-        ),
-      ),
+    ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: _library(client),
     ),
   );
   await tester.tap(find.text('Open library'));
   await tester.pumpAndSettle();
 }
+
+Widget _library(LibraryClient client) => MaterialApp(
+  home: Builder(
+    builder: (context) => Scaffold(
+      body: TextButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => WebLibraryScreen(client: client),
+          ),
+        ),
+        child: const Text('Open library'),
+      ),
+    ),
+  ),
+);
 
 void main() {
   testWidgets(

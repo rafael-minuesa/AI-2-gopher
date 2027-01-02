@@ -490,10 +490,11 @@ class BrowserTab extends StatelessWidget {
 
                 if (state.error != null) {
                   return Center(
-                    child: Padding(
+                    // In a low window the message and its buttons scroll.
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
                             Icons.error_outline,
@@ -643,6 +644,15 @@ class _SavedPageBar extends StatelessWidget {
                 SavedView.links => WebPageView.links,
               }),
         onOriginal: () => _openInBrowser(context, Uri.parse(web.page.url)),
+        more: !state.canSavePages
+            ? null
+            : TextButton.icon(
+                onPressed: web.saved || web.saving || state.isLoading
+                    ? null
+                    : () => _save(context),
+                icon: Icon(web.saved ? Icons.check : Icons.library_add),
+                label: Text(web.saved ? t.pageSaved : t.savePage),
+              ),
       );
     }
     final saved = state.savedPage;
@@ -660,10 +670,19 @@ class _SavedPageBar extends StatelessWidget {
     );
   }
 
+  Future<void> _save(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final problem = await context.read<AppState>().saveWebPage();
+    messenger.showSnackBar(
+      SnackBar(content: Text(problem ?? t.pageSavedToLibrary)),
+    );
+  }
+
   Widget _bar({
     required SavedView view,
     required ValueChanged<SavedView>? onView,
     required VoidCallback? onOriginal,
+    Widget? more,
   }) {
     // From the left, so Original page arriving does not move the others.
     return Padding(
@@ -692,6 +711,7 @@ class _SavedPageBar extends StatelessWidget {
               icon: const Icon(Icons.open_in_browser),
               label: Text(t.originalPage),
             ),
+          if (more != null) more,
         ],
       ),
     );

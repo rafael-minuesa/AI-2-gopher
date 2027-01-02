@@ -137,5 +137,9 @@
   "webNoReadingCopy": "Gopher konnte keine Lesefassung dieser Seite erstellen.",
   "webNotAPage": "Dieser Link führt nicht zu einer Webseite, die Gopher lesen kann.",
   "webSiteError": "Die Website hat mit einem Fehler geantwortet ({status}).",
-  "webUnreachable": "Die Website ist nicht erreichbar."
+  "webUnreachable": "Die Website ist nicht erreichbar.",
+  "savePage": "Seite speichern",
+  "pageSaved": "Gespeichert",
+  "pageSavedToLibrary": "Gespeichert. Die Seite steht unter „Gespeicherte Webseiten“.",
+  "couldNotSavePage": "Die Seite konnte nicht gespeichert werden: {reason}"
 }

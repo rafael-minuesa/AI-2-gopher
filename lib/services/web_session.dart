@@ -7,6 +7,14 @@ class SessionPage {
   final String article;
   final String full;
 
+  /// What the library of saved pages calls this copy, once it is there.
+  String? savedAs;
+
+  /// It is on its way there.
+  bool saving = false;
+
+  bool get saved => savedAs != null;
+
   SessionPage(this.page)
     : article = page.plainText(WebPageView.article),
       full = page.plainText(WebPageView.page);
@@ -68,6 +76,8 @@ class SessionPages {
   SessionPages({this.maxPages = 20, this.maxSize = 8000000});
 
   int get length => _pages.length;
+
+  Iterable<SessionPage> get all => _pages.values;
 
   /// One page, whichever part of it a link points at.
   static String keyOf(Uri url) => url.removeFragment().toString();
