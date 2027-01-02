@@ -1,0 +1,81 @@
+{
+  "url": "https://fixture.test/guides/article",
+  "title": "A quieter way to read",
+  "byline": "The Gopher team",
+  "lang": "en",
+  "dir": "ltr",
+  "fallback": false,
+  "links": [
+    {
+      "id": 1,
+      "url": "https://fixture.test/reference#examples",
+      "label": "reference guide"
+    },
+    {
+      "id": 2,
+      "url": "https://fixture.test/guides/article#details",
+      "label": "this section"
+    },
+    {
+      "id": 3,
+      "url": "gopher://example.org/1/",
+      "label": "a Gopher menu"
+    },
+    {
+      "id": 4,
+      "url": "https://fixture.test/",
+      "label": "Home"
+    },
+    {
+      "id": 5,
+      "url": "https://fixture.test/account",
+      "label": "Account"
+    },
+    {
+      "id": 6,
+      "url": "https://fixture.test/privacy",
+      "label": "Privacy policy"
+    }
+  ],
+  "notices": [],
+  "article": [
+    "paragraph",
+    "paragraph",
+    "heading",
+    "paragraph",
+    "paragraph",
+    "listItem",
+    "listItem",
+    "listItem",
+    "pre",
+    "quote",
+    "paragraph",
+    "table",
+    "image",
+    "paragraph",
+    "paragraph",
+    "paragraph"
+  ],
+  "page": [
+    "paragraph",
+    "heading",
+    "paragraph",
+    "paragraph",
+    "heading",
+    "paragraph",
+    "paragraph",
+    "listItem",
+    "listItem",
+    "listItem",
+    "pre",
+    "quote",
+    "paragraph",
+    "table",
+    "image",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph"
+  ]
+}

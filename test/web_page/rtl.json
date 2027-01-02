@@ -1,0 +1,26 @@
+{
+  "url": "https://fixture.test/guides/article",
+  "title": "قراءة هادئة",
+  "byline": "",
+  "lang": "ar",
+  "dir": "rtl",
+  "fallback": true,
+  "links": [
+    {
+      "id": 1,
+      "url": "https://fixture.test/reference",
+      "label": "مرجع"
+    }
+  ],
+  "notices": [],
+  "article": [
+    "heading",
+    "paragraph",
+    "paragraph"
+  ],
+  "page": [
+    "heading",
+    "paragraph",
+    "paragraph"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "url": "https://fixture.test/guides/article",
+  "title": "Small directory",
+  "byline": "",
+  "lang": "",
+  "dir": "ltr",
+  "fallback": true,
+  "links": [
+    {
+      "id": 1,
+      "url": "https://fixture.test/one",
+      "label": "First document"
+    },
+    {
+      "id": 2,
+      "url": "https://fixture.test/two",
+      "label": "Second document"
+    }
+  ],
+  "notices": [],
+  "article": [
+    "heading",
+    "paragraph"
+  ],
+  "page": [
+    "heading",
+    "paragraph"
+  ]
+}

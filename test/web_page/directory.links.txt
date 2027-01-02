@@ -1,0 +1,10 @@
+Small directory
+===============
+https://fixture.test/guides/article
+
+Links
+-----
+[1] First document
+    https://fixture.test/one
+[2] Second document
+    https://fixture.test/two
