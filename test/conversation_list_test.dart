@@ -1,3 +1,4 @@
+import 'package:ai_2_gopher/screens/history_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -176,6 +177,72 @@ void main() {
     expect(said, [('Delete all conversations?', false)]);
     expect(focused(tester, 'Yes, delete'), isFalse);
     expect(focused(tester, 'No, keep them'), isTrue);
+  });
+
+  testWidgets('Tab and Shift Tab through ordinary menu and boundaries', (
+    tester,
+  ) async {
+    await open(tester, 'gopher://127.0.0.1:7071/1/knowledge', {
+      '/knowledge': [
+        for (var n = 1; n <= 40; n++) _menu('Topic $n', '/topic/x/$n'),
+      ],
+    }, size: const Size(1024, 768));
+    Future<void> step([bool back = false]) async {
+      if (back) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      if (back) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+    }
+
+    for (var i = 0; i < 20 && !focused(tester, 'Topic 1'); i++) {
+      await step();
+    }
+    for (var i = 1; i <= 40; i++) {
+      expect(focused(tester, 'Topic $i'), isTrue, reason: 'down $i');
+      await step();
+    }
+    expect(Focus.of(tester.element(find.text('Browse'))).hasFocus, isTrue);
+    for (var i = 40; i >= 1; i--) {
+      await step(true);
+      expect(focused(tester, 'Topic $i'), isTrue, reason: 'up $i');
+    }
+    await step(true);
+    expect(focused(tester, 'Topic 1'), isFalse);
+    await step();
+    expect(focused(tester, 'Topic 1'), isTrue);
+  });
+
+  testWidgets('Shift Tab from first topic stays on visible controls', (
+    tester,
+  ) async {
+    final (_, state) = await open(
+      tester,
+      'gopher://127.0.0.1:7071/1/knowledge',
+      {
+        '/knowledge': [
+          for (var n = 1; n <= 40; n++) _menu('Topic $n', '/topic/x/$n'),
+        ],
+      },
+      size: const Size(1024, 768),
+    );
+    for (var i = 0; i < 20 && !focused(tester, 'Topic 1'); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(focused(tester, 'Topic 1'), isTrue);
+    for (var j = 0; j < 2; j++) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+
+      expect(state.selectedTab, 0);
+      expect(
+        FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<HistoryScreen>(),
+        isNull,
+      );
+    }
   });
 
   testWidgets('Tab visits each conversation once before leaving the list', (
