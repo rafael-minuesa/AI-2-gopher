@@ -125,5 +125,6 @@
   "article": "Artículo",
   "fullPage": "Página completa",
   "links": "Enlaces",
-  "originalPage": "Página original"
+  "originalPage": "Página original",
+  "copyPlace": "copia {place} de {count}"
 }

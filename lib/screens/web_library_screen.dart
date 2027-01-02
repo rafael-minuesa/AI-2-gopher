@@ -84,12 +84,27 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
     }
   }
 
-  /// What a saved copy is called where it is removed: its title, with where
-  /// it came from when another copy has the same title.
+  /// What a saved copy is called where it is removed: its title, and only
+  /// as much more as tells it from the other copies. That is where it came
+  /// from, then when it was saved, then its place among those still alike.
   String _name(Map<String, dynamic> page) {
-    final title = page['title'] as String;
-    final shared = _pages.where((p) => (p as Map)['title'] == title).length > 1;
-    return shared ? '$title, ${page['source']}' : title;
+    String text(Map<dynamic, dynamic> p, String key) =>
+        (p[key] as String?) ?? '';
+    final parts = [text(page, 'title')];
+    var alike = _pages.cast<Map<dynamic, dynamic>>().where(
+      (p) => p['title'] == page['title'],
+    );
+    for (final key in ['source', 'capturedAt']) {
+      if (alike.length < 2) break;
+      final value = text(page, key);
+      if (value.isNotEmpty) parts.add(value);
+      alike = alike.where((p) => text(p, key) == value);
+    }
+    if (alike.length > 1) {
+      final place = alike.toList().indexWhere((p) => identical(p, page)) + 1;
+      parts.add(t.copyPlace(place, alike.length));
+    }
+    return parts.join(', ');
   }
 
   Future<void> _stop() async {
