@@ -241,10 +241,21 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         body: IndexedStack(
           index: appState.selectedTab,
-          children: const [
-            BrowserTab(),
-            _ReadingSize(child: BookmarksScreen()),
-            _ReadingSize(child: HistoryScreen()),
+          // The two that are not shown keep their state, but nothing in
+          // them can take the focus: Tab went on to controls nobody sees.
+          children: [
+            ExcludeFocus(
+              excluding: appState.selectedTab != 0,
+              child: const BrowserTab(),
+            ),
+            ExcludeFocus(
+              excluding: appState.selectedTab != 1,
+              child: const _ReadingSize(child: BookmarksScreen()),
+            ),
+            ExcludeFocus(
+              excluding: appState.selectedTab != 2,
+              child: const _ReadingSize(child: HistoryScreen()),
+            ),
           ],
         ),
         bottomNavigationBar: NavigationBar(
