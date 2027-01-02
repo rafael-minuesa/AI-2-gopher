@@ -203,10 +203,16 @@ void main() {
   }
 
   testWidgets('the text of a menu can be selected', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(client: ScreenClient());
+    addTearDown(state.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MenuView(items: [GopherItem.fromLine('iSome words\t\t\t0')]),
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuView(items: [GopherItem.fromLine('iSome words\t\t\t0')]),
+          ),
         ),
       ),
     );

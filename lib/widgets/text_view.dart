@@ -111,7 +111,20 @@ class TextView extends StatefulWidget {
   final String content;
   final String? title;
 
-  const TextView({super.key, required this.content, this.title});
+  /// How far down to show it: where it was left, on a page someone comes
+  /// back to.
+  final double? startAt;
+
+  /// Told how far down the reader is, whenever that changes.
+  final ValueChanged<double>? onScrolled;
+
+  const TextView({
+    super.key,
+    required this.content,
+    this.title,
+    this.startAt,
+    this.onScrolled,
+  });
 
   @override
   State<TextView> createState() => _TextViewState();
@@ -152,6 +165,13 @@ class _TextViewState extends State<TextView> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    _down.addListener(() => widget.onScrolled?.call(_down.offset));
+    final startAt = widget.startAt;
+    if (startAt != null && startAt > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _finder.goToOffset(startAt);
+      });
+    }
   }
 
   bool _onKey(KeyEvent event) {

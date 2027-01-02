@@ -8,6 +8,7 @@ import '../services/app_state.dart';
 import '../services/export_text.dart';
 import '../services/find_state.dart';
 import '../services/saved_page.dart';
+import '../services/web_page.dart';
 import '../widgets/address_bar.dart';
 import '../widgets/chat_view.dart';
 import '../widgets/find_bar.dart';
@@ -510,6 +511,15 @@ class BrowserTab extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
                           const SizedBox(height: 16),
+                          if (state.browserFallback != null)
+                            ElevatedButton.icon(
+                              onPressed: () => _openInBrowser(
+                                context,
+                                state.browserFallback!,
+                              ),
+                              icon: const Icon(Icons.open_in_browser),
+                              label: Text(t.openInBrowser),
+                            ),
                           if (state.canRetry)
                             ElevatedButton(
                               onPressed: state.retry,
@@ -544,13 +554,22 @@ class BrowserTab extends StatelessWidget {
                 }
 
                 if (state.currentContent != null) {
+                  final page = state.pageId;
                   return TextView(
+                    // A page of its own, with its own place, even when the
+                    // one before it was text too.
+                    key: ValueKey(page),
                     content: state.currentContent!,
-                    title: state.currentAddress?.type.code == 'h'
+                    title: state.webPage != null
+                        ? state.currentTitle
+                        : state.currentAddress?.type.code == 'h'
                         ? t.htmlSource
                         : (state.savedInfo?.title ??
                               state.currentTitle ??
                               t.textDocument),
+                    startAt: state.place?.offset,
+                    onScrolled: (offset) =>
+                        state.notePlace(page, offset: offset),
                   );
                 }
 
@@ -591,17 +610,60 @@ class BrowserTab extends StatelessWidget {
   }
 }
 
+/// The browser gets a web address. Said when it could not be started.
+Future<void> _openInBrowser(BuildContext context, Uri url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (await context.read<AppState>().openInBrowser(url)) return;
+  messenger.showSnackBar(SnackBar(content: Text(t.couldNotOpenBrowser)));
+}
+
 /// Article, Full page, Links and the original page, as in the browser
-/// extension's reader.
+/// extension's reader: on a page saved from the browser, and on a web page
+/// opened from a link.
 class _SavedPageBar extends StatelessWidget {
   const _SavedPageBar();
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final web = state.webPage;
+    if (web != null) {
+      return _bar(
+        view: switch (state.webView!) {
+          WebPageView.article => SavedView.article,
+          WebPageView.page => SavedView.page,
+          WebPageView.links => SavedView.links,
+        },
+        onView: state.isLoading
+            ? null
+            : (view) => state.showWebView(switch (view) {
+                SavedView.article => WebPageView.article,
+                SavedView.page => WebPageView.page,
+                SavedView.links => WebPageView.links,
+              }),
+        onOriginal: () => _openInBrowser(context, Uri.parse(web.page.url)),
+      );
+    }
     final saved = state.savedPage;
     if (saved == null) return const SizedBox.shrink();
     final original = state.savedInfo?.original;
+    final url = original == null
+        ? null
+        : Uri.tryParse(original.selector.substring(4));
+    return _bar(
+      view: saved.view,
+      onView: state.isLoading
+          ? null
+          : (view) => state.navigate(saved.urlOf(view)),
+      onOriginal: url == null ? null : () => _openInBrowser(context, url),
+    );
+  }
+
+  Widget _bar({
+    required SavedView view,
+    required ValueChanged<SavedView>? onView,
+    required VoidCallback? onOriginal,
+  }) {
     // From the left, so Original page arriving does not move the others.
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -618,14 +680,14 @@ class _SavedPageBar extends StatelessWidget {
               ButtonSegment(value: SavedView.page, label: Text(t.fullPage)),
               ButtonSegment(value: SavedView.links, label: Text(t.links)),
             ],
-            selected: {saved.view},
-            onSelectionChanged: state.isLoading
+            selected: {view},
+            onSelectionChanged: onView == null
                 ? null
-                : (views) => state.navigate(saved.urlOf(views.first)),
+                : (views) => onView(views.first),
           ),
-          if (original != null)
+          if (onOriginal != null)
             TextButton.icon(
-              onPressed: () => state.navigateToItem(original),
+              onPressed: onOriginal,
               icon: const Icon(Icons.open_in_browser),
               label: Text(t.originalPage),
             ),

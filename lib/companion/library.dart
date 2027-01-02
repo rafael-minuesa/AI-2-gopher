@@ -218,7 +218,7 @@ class PageLibrary {
                   port: address.port,
                 );
               }
-              return _line('h', '$label (browser)', 'URL:$url');
+              return _line('h', label, 'URL:$url');
             }),
           ]);
         }

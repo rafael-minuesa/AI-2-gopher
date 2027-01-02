@@ -269,5 +269,15 @@
         "type": "String"
       }
     }
-  }
+  },
+  "openInBrowser": "Open in browser",
+  "webNoReadingCopy": "Gopher could not make a reading copy of this page.",
+  "webNotAPage": "This link does not lead to a web page that Gopher can read.",
+  "webSiteError": "The site answered with an error ({status}).",
+  "@webSiteError": {
+    "placeholders": {
+      "status": {"type": "int"}
+    }
+  },
+  "webUnreachable": "Could not reach the site."
 }

@@ -41,8 +41,13 @@ class _MenuViewState extends State<MenuView> {
   @override
   void initState() {
     super.initState();
-    if (!widget.conversations) return;
     final state = context.read<AppState>();
+    final page = state.pageId;
+    _scroll.addListener(() => state.notePlace(page, offset: _scroll.offset));
+    if (!widget.conversations) {
+      _comeBack(state.place);
+      return;
+    }
     _startAt = _whereToStart(widget.items, state.chosenConversation);
     // What the page says of itself, in the server's words and language:
     // its lines before the first thing to choose.
@@ -63,6 +68,21 @@ class _MenuViewState extends State<MenuView> {
       _heading = Timer(_afterFocus, () {
         if (mounted) Speech.say(heading);
       });
+    });
+  }
+
+  /// A page someone comes back to is shown where they left it, with the
+  /// keyboard and a screen reader on the line they had chosen.
+  void _comeBack(PagePlace? place) {
+    if (place == null) return;
+    final line = place.line;
+    if (line != null && line < widget.items.length) _startAt = line;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _finder.goToOffset(place.offset);
+      if (!mounted || _startAt == null) return;
+      // A distant row needs to be built before it can receive focus.
+      if (_start.context == null) _finder.goTo(_startAt!);
+      _start.requestFocus();
     });
   }
 
@@ -198,11 +218,13 @@ class _MenuItemTile extends StatelessWidget {
       trailing: item.type.isNavigable ? const Icon(Icons.chevron_right) : null,
       onTap: item.type.isNavigable
           ? () {
+              final state = context.read<AppState>();
+              // Back comes to this line again.
+              state.notePlace(state.pageId, line: line);
               if (item.type == GopherItemType.search &&
                   !item.address.isLocalChat) {
                 _showSearchDialog(context, item);
               } else {
-                final state = context.read<AppState>();
                 // Coming back to the list goes on from this conversation.
                 if (conversations && item.address.isLocalChat) {
                   state.chosenConversation = item.selector;

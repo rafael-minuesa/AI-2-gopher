@@ -5,6 +5,9 @@ import 'export_text.dart';
 import 'gopher_client.dart';
 import 'saved_page.dart';
 import 'storage_service.dart';
+import 'web_fetch.dart';
+import 'web_page.dart';
+import 'web_session.dart';
 import '../l10n/l10n.dart';
 
 class _Visit {
@@ -14,7 +17,27 @@ class _Visit {
   /// The answer to a local question. Back and Forward show it again rather
   /// than ask the model a second time.
   List<GopherItem>? answer;
-  _Visit(this.address, this.title);
+
+  /// Which view of a web page this is.
+  final WebPageView view;
+
+  /// Where the reader was on this page when it was left.
+  PagePlace? place;
+  _Visit(this.address, this.title, {this.view = WebPageView.article});
+
+  /// The web address of a link that is one, in the form menus carry it.
+  Uri? get webUrl =>
+      address.type == GopherItemType.html && address.selector.startsWith('URL:')
+      ? Uri.tryParse(address.selector.substring(4))
+      : null;
+}
+
+/// Where someone was on a page: how far down, and on a menu the line they
+/// chose, if they left by one.
+class PagePlace {
+  final double offset;
+  final int? line;
+  const PagePlace(this.offset, [this.line]);
 }
 
 /// Loads every page through the same typed navigation path.
@@ -22,16 +45,28 @@ class AppState extends ChangeNotifier {
   final GopherClient _client;
   final StorageService _storage;
   final Future<bool> Function(Uri) _openUrl;
+  final WebFetcher? _givenWeb;
+  final Future<WebPage> Function(String html, Uri url) _convert;
+  final SessionPages _pages;
 
   AppState({
     GopherClient? client,
     StorageService? storage,
     Future<bool> Function(Uri)? openUrl,
+    WebFetcher? web,
+    Future<WebPage> Function(String html, Uri url)? convert,
+    SessionPages? pages,
   }) : _client = client ?? GopherClient(),
        _storage = storage ?? StorageService(),
        _openUrl =
            openUrl ??
-           ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
+           ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication)),
+       _givenWeb = web,
+       _convert = convert ?? convertWebPageInBackground,
+       _pages = pages ?? SessionPages();
+
+  late final WebFetcher _web =
+      _givenWeb ?? WebFetcher(language: appLocale.languageCode);
 
   GopherAddress? _currentAddress;
   String? _currentTitle;
@@ -48,6 +83,9 @@ class AppState extends ChangeNotifier {
   List<Bookmark> _bookmarks = [];
   List<HistoryEntry> _history = [];
   GopherRequest? _request;
+  WebRequest? _webRequest;
+  SessionPage? _webPage;
+  (int, PagePlace)? _noted;
   int _requestId = 0;
   bool _disposed = false;
   _Visit? _retryVisit;
@@ -81,6 +119,73 @@ class AppState extends ChangeNotifier {
     return info != null && info.id == savedPage?.id ? info : null;
   }
 
+  /// The web page being shown, if it is one opened from a link. It lasts
+  /// until the app closes, and is in no list of visited pages.
+  SessionPage? get webPage => _webPage;
+
+  /// Which of its views is shown.
+  WebPageView? get webView => _webPage == null || _navigationIndex < 0
+      ? null
+      : _navigationHistory[_navigationIndex].view;
+
+  /// Another view of the web page being shown.
+  Future<void> showWebView(WebPageView view) async {
+    final address = _currentAddress;
+    if (_webPage == null || address == null || view == webView) return;
+    await _load(_Visit(address, _currentTitle ?? '', view: view));
+  }
+
+  /// The web address that could not be shown here, for the browser to try.
+  Uri? get browserFallback {
+    final url = _error == null ? null : _retryVisit?.webUrl;
+    return url != null && _isWeb(url) ? url : null;
+  }
+
+  static bool _isWeb(Uri url) =>
+      const {'http', 'https'}.contains(url.scheme) && url.host.isNotEmpty;
+
+  /// Opens a web address in the browser. False when that did not work.
+  Future<bool> openInBrowser(Uri url) async {
+    if (!_isWeb(url)) return false;
+    try {
+      return await _openUrl(url);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Where the page being shown, or the one on its way, was left: the place
+  /// to show it at again. Null for a page opened anew.
+  PagePlace? get place =>
+      (_retryVisit ??
+              (_navigationIndex < 0
+                  ? null
+                  : _navigationHistory[_navigationIndex]))
+          ?.place;
+
+  /// A view says where the reader is on the page it shows, [page] being the
+  /// [pageId] it was built for.
+  void notePlace(int page, {double? offset, int? line}) {
+    // A view of a page that is gone has nothing to say about this one.
+    if (page != _requestId) return;
+    final old = _noted?.$1 == page ? _noted!.$2 : null;
+    _noted = (page, PagePlace(offset ?? old?.offset ?? 0, line ?? old?.line));
+  }
+
+  /// Before another page takes its place, the page being shown keeps where
+  /// it was read, for Back, Forward and Reload to come back to.
+  void _keepPlace() {
+    final noted = _noted;
+    if (noted == null || noted.$1 != _requestId) return;
+    if (_isLoading || _error != null || _navigationIndex < 0) return;
+    _navigationHistory[_navigationIndex].place = noted.$2;
+  }
+
+  void _cancelRequests() {
+    _request?.cancel();
+    _webRequest?.cancel();
+  }
+
   /// The menu as it reads: on a saved page, without what its buttons replace.
   List<GopherItem>? get shownMenu {
     final menu = _currentMenu;
@@ -101,6 +206,10 @@ class AppState extends ChangeNotifier {
     final info = savedInfo;
     if (saved != null && info != null) {
       return exportFileName('${info.title} ${saved.view.name}');
+    }
+    final web = _webPage;
+    if (web != null) {
+      return exportFileName('${web.page.title} ${webView!.name}');
     }
     if (address != null && address.isLocalChat) return 'ai-2-chat';
     if (address != null && address.type == GopherItemType.file) {
@@ -222,7 +331,7 @@ class AppState extends ChangeNotifier {
 
   void _invalidAddress(String message) {
     _requestId++;
-    _request?.cancel();
+    _cancelRequests();
     _isLoading = false;
     _partialMenu = null;
     _retryVisit = null;
@@ -310,10 +419,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _load(_Visit visit, {int? historyIndex}) async {
+  Future<void> _load(
+    _Visit visit, {
+    int? historyIndex,
+    bool fresh = false,
+  }) async {
     if (_disposed) return;
+    _keepPlace();
     final id = ++_requestId;
-    _request?.cancel();
+    _cancelRequests();
     final request = GopherRequest();
     _request = request;
     _retryVisit = visit;
@@ -325,24 +439,36 @@ class AppState extends ChangeNotifier {
     _notify();
     try {
       final address = visit.address;
-      if (address.type == GopherItemType.html &&
-          address.selector.startsWith('URL:')) {
-        final uri = Uri.parse(address.selector.substring(4));
-        if (!['http', 'https'].contains(uri.scheme) || uri.host.isEmpty) {
-          throw GopherException(t.onlyWebLinks);
-        }
-        if (!await _openUrl(uri)) {
-          throw GopherException(t.couldNotOpenBrowser);
-        }
-        if (id != _requestId || _disposed) return;
-        _isLoading = false;
-        _retryVisit = null;
-        _notify();
-        return;
-      }
       List<GopherItem>? menu;
       String? content;
-      switch (address.type) {
+      SessionPage? web;
+      if (address.type == GopherItemType.html &&
+          address.selector.startsWith('URL:')) {
+        final url = visit.webUrl;
+        if (url == null || !_isWeb(url)) {
+          throw GopherException(t.onlyWebLinks);
+        }
+        // Back and Forward show the copy made earlier. Reload makes another.
+        web = fresh ? null : _pages[url];
+        if (web == null) {
+          final download = WebRequest();
+          _webRequest = download;
+          final got = await _web.fetch(url, request: download);
+          if (id != _requestId || _disposed) return;
+          final page = await _convert(got.html, got.url);
+          if (id != _requestId || _disposed) return;
+          web = SessionPage(page);
+          _pages.put(url, web);
+        }
+        if (visit.view == WebPageView.links) {
+          menu = web.menu(address, t.links);
+        } else {
+          content = web.text(visit.view);
+        }
+      }
+      switch (web == null ? address.type : null) {
+        case null:
+          break;
         case GopherItemType.directory:
           menu = await _client.fetchMenu(
             address,
@@ -390,17 +516,22 @@ class AppState extends ChangeNotifier {
         _navigationIndex = historyIndex;
       }
       _currentAddress = address;
-      _currentTitle = visit.title;
+      _currentTitle = web == null || web.page.title.isEmpty
+          ? visit.title
+          : web.page.title;
       _currentMenu = menu;
       _partialMenu = null;
       _currentContent = content;
+      _webPage = web;
       _isLoading = false;
       _retryVisit = null;
       _notify();
       _learnSavedPage(address, menu);
       // A question to this computer stays out of the saved history, which
-      // would ask it again when opened.
-      if (address.isLocalQuestion ||
+      // would ask it again when opened. So does a web page opened from a
+      // link, which is kept for this session only.
+      if (web != null ||
+          address.isLocalQuestion ||
           address.isLocalChat ||
           address.isLocalChatMenu) {
         return;
@@ -414,12 +545,31 @@ class AppState extends ChangeNotifier {
       });
     } catch (e) {
       if (id != _requestId || _disposed) return;
-      _error = e is GopherException ? e.message : t.couldNotLoadPage('$e');
+      _error = switch (e) {
+        GopherException() => e.message,
+        WebFetchException() => _downloadError(e),
+        WebPageException() =>
+          e.failure == WebPageFailure.notWeb
+              ? t.onlyWebLinks
+              : t.webNoReadingCopy,
+        _ => t.couldNotLoadPage('$e'),
+      };
       // What already arrived stays on screen, above the error.
       _isLoading = false;
       _notify();
     }
   }
+
+  String _downloadError(WebFetchException error) => switch (error.failure) {
+    WebFetchFailure.notWeb => t.onlyWebLinks,
+    WebFetchFailure.unreachable => t.webUnreachable,
+    WebFetchFailure.timedOut => t.connectionTimedOut,
+    WebFetchFailure.status => t.webSiteError(error.status ?? 0),
+    WebFetchFailure.notHtml || WebFetchFailure.encoding => t.webNotAPage,
+    WebFetchFailure.tooLarge => t.responseTooLarge,
+    WebFetchFailure.redirects => t.webUnreachable,
+    WebFetchFailure.cancelled => t.requestCancelled,
+  };
 
   /// The buttons of a saved page need its menu, which a text view of it has
   /// not fetched. Without it they just lack Original page.
@@ -456,7 +606,7 @@ class AppState extends ChangeNotifier {
   void cancelLoading() {
     if (!_isLoading) return;
     _requestId++;
-    _request?.cancel();
+    _cancelRequests();
     _isLoading = false;
     _partialMenu = null;
     _retryVisit = null;
@@ -506,6 +656,7 @@ class AppState extends ChangeNotifier {
       await _load(
         _navigationHistory[_navigationIndex],
         historyIndex: _navigationIndex,
+        fresh: true,
       );
     }
   }
@@ -569,7 +720,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _requestId++;
-    _request?.cancel();
+    _cancelRequests();
     super.dispose();
   }
 }

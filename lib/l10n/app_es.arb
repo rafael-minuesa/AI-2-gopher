@@ -132,5 +132,10 @@
   "incompleteDismiss": "Cerrar quita lo que llegó.",
   "reviewEndIncomplete": "Fin de lo que llegó. Está incompleto.",
   "reviewLink": "Enlace: {text}",
-  "reviewOpenLink": "Abrir el enlace"
+  "reviewOpenLink": "Abrir el enlace",
+  "openInBrowser": "Abrir en el navegador",
+  "webNoReadingCopy": "Gopher no ha podido crear una copia de lectura de esta página.",
+  "webNotAPage": "Este enlace no lleva a una página web que Gopher pueda leer.",
+  "webSiteError": "El sitio ha respondido con un error ({status}).",
+  "webUnreachable": "No se ha podido conectar con el sitio."
 }
