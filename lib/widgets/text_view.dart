@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../services/find_state.dart';
 import 'find_bar.dart';
 import '../l10n/l10n.dart';
+import 'named_icon_button.dart';
 
 /// A document as the pieces the reader builds one at a time.
 class ReaderPieces {
@@ -430,14 +431,14 @@ class _TextViewState extends State<TextView> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.copy),
-                  tooltip: t.copyToClipboard,
+                NamedIconButton(
+                  icon: Icons.copy,
+                  name: t.copyToClipboard,
                   onPressed: () => _copyToClipboard(context),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.wrap_text),
-                  tooltip: _wrap ? t.disableWordWrap : t.enableWordWrap,
+                NamedIconButton(
+                  icon: Icons.wrap_text,
+                  name: _wrap ? t.disableWordWrap : t.enableWordWrap,
                   isSelected: _wrap,
                   onPressed: () => setState(() => _wrap = !_wrap),
                 ),

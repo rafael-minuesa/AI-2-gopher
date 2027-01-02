@@ -5,6 +5,7 @@ import '../services/saved_page.dart';
 import '../services/native_companion.dart';
 import '../companion/client.dart';
 import '../l10n/l10n.dart';
+import '../widgets/named_icon_button.dart';
 
 class WebLibraryScreen extends StatefulWidget {
   final CompanionClient? client;
@@ -57,7 +58,7 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.removeSavedCopyQuestion),
-        content: Text(page['title'] as String),
+        content: Text(_name(page)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -83,6 +84,29 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
     }
   }
 
+  /// What a saved copy is called where it is removed: its title, and only
+  /// as much more as tells it from the other copies. That is where it came
+  /// from, then when it was saved, then its place among those still alike.
+  String _name(Map<String, dynamic> page) {
+    String text(Map<dynamic, dynamic> p, String key) =>
+        (p[key] as String?) ?? '';
+    final parts = [text(page, 'title')];
+    var alike = _pages.cast<Map<dynamic, dynamic>>().where(
+      (p) => p['title'] == page['title'],
+    );
+    for (final key in ['source', 'capturedAt']) {
+      if (alike.length < 2) break;
+      final value = text(page, key);
+      if (value.isNotEmpty) parts.add(value);
+      alike = alike.where((p) => text(p, key) == value);
+    }
+    if (alike.length > 1) {
+      final place = alike.toList().indexWhere((p) => identical(p, page)) + 1;
+      parts.add(t.copyPlace(place, alike.length));
+    }
+    return parts.join(', ');
+  }
+
   Future<void> _stop() async {
     try {
       await _client.request({'action': 'stop'});
@@ -106,10 +130,10 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
     appBar: AppBar(
       title: Text(t.savedWebPages),
       actions: [
-        IconButton(
+        NamedIconButton(
           onPressed: _loading ? null : _load,
-          icon: const Icon(Icons.refresh),
-          tooltip: t.refreshLibrary,
+          icon: Icons.refresh,
+          name: t.refreshLibrary,
         ),
         TextButton(
           onPressed: _loading || _error != null ? null : _stop,
@@ -157,8 +181,9 @@ class _WebLibraryScreenState extends State<WebLibraryScreen> {
                                 title: page['title'] as String,
                               );
                             },
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
+                      trailing: NamedIconButton(
+                        icon: Icons.delete_outline,
+                        name: t.removeSavedCopyNamed(_name(page)),
                         tooltip: t.removeSavedCopy,
                         onPressed: () => _remove(page),
                       ),

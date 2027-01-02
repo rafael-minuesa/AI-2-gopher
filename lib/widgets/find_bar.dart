@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/find_state.dart';
 import '../l10n/l10n.dart';
+import 'named_icon_button.dart';
 
 /// The row Ctrl+F opens above the page: the words, how many, up, down, close.
 class FindBar extends StatefulWidget {
@@ -140,19 +141,19 @@ class _FindBarState extends State<FindBar> {
               color: nothing ? scheme.error : scheme.onSurfaceVariant,
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.keyboard_arrow_up),
-            tooltip: t.findPrevious,
+          NamedIconButton(
+            icon: Icons.keyboard_arrow_up,
+            name: t.findPrevious,
             onPressed: find.total == 0 ? null : find.previous,
           ),
-          IconButton(
-            icon: const Icon(Icons.keyboard_arrow_down),
-            tooltip: t.findNext,
+          NamedIconButton(
+            icon: Icons.keyboard_arrow_down,
+            name: t.findNext,
             onPressed: find.total == 0 ? null : find.next,
           ),
-          IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: t.closeFind,
+          NamedIconButton(
+            icon: Icons.close,
+            name: t.closeFind,
             onPressed: _close,
           ),
         ],

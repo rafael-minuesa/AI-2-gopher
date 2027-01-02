@@ -19,6 +19,7 @@ import 'web_landing_page.dart';
 import 'web_library_screen.dart';
 import '../services/native_companion.dart';
 import '../l10n/l10n.dart';
+import '../widgets/named_icon_button.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -117,8 +118,14 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [
             if (narrow)
               PopupMenuButton<VoidCallback>(
-                icon: const Icon(Icons.text_fields),
-                tooltip: t.textAndFind,
+                // Named once: by its label, which every platform reads. The
+                // tooltip would be the same words a second time.
+                icon: Tooltip(
+                  message: t.textAndFind,
+                  excludeFromSemantics: true,
+                  child: Icon(Icons.text_fields, semanticLabel: t.textAndFind),
+                ),
+                tooltip: '',
                 onSelected: (action) => action(),
                 itemBuilder: (_) => [
                   PopupMenuItem(
@@ -144,62 +151,62 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               )
             else ...[
-              IconButton(
-                icon: const Icon(Icons.text_decrease),
-                tooltip: t.smallerText,
+              NamedIconButton(
+                icon: Icons.text_decrease,
+                name: t.smallerText,
                 onPressed: appState.canShrinkText ? appState.shrinkText : null,
               ),
-              IconButton(
-                icon: const Icon(Icons.text_increase),
-                tooltip: t.largerText,
+              NamedIconButton(
+                icon: Icons.text_increase,
+                name: t.largerText,
                 onPressed: appState.canGrowText ? appState.growText : null,
               ),
-              IconButton(
-                icon: const Icon(Icons.search),
-                tooltip: t.findOnPage,
+              NamedIconButton(
+                icon: Icons.search,
+                name: t.findOnPage,
                 onPressed: () => _openFind(appState),
               ),
               if (canExportText)
-                IconButton(
-                  icon: const Icon(Icons.save_alt),
-                  tooltip: t.exportText,
+                NamedIconButton(
+                  icon: Icons.save_alt,
+                  name: t.exportText,
                   onPressed: appState.canExport
                       ? () => _export(appState)
                       : null,
                 ),
             ],
             if (NativeCompanion.supported)
-              IconButton(
-                icon: const Icon(Icons.library_books_outlined),
-                tooltip: t.savedWebPages,
+              NamedIconButton(
+                icon: Icons.library_books_outlined,
+                name: t.savedWebPages,
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const WebLibraryScreen(),
                   ),
                 ),
               ),
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: t.reload,
+            NamedIconButton(
+              icon: Icons.refresh,
+              name: t.reload,
               onPressed: appState.canReload ? appState.reload : null,
             ),
             Consumer<AppState>(
               builder: (context, state, child) {
-                return IconButton(
-                  icon: const Icon(Icons.arrow_back),
+                return NamedIconButton(
+                  icon: Icons.arrow_back,
                   onPressed: state.canGoBack ? () => state.goBack() : null,
-                  tooltip: t.back,
+                  name: t.back,
                 );
               },
             ),
             Consumer<AppState>(
               builder: (context, state, child) {
-                return IconButton(
-                  icon: const Icon(Icons.arrow_forward),
+                return NamedIconButton(
+                  icon: Icons.arrow_forward,
                   onPressed: state.canGoForward
                       ? () => state.goForward()
                       : null,
-                  tooltip: t.forward,
+                  name: t.forward,
                 );
               },
             ),
@@ -217,12 +224,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   future: state.isBookmarked(url),
                   builder: (context, snapshot) {
                     final isBookmarked = snapshot.data ?? false;
-                    return IconButton(
-                      icon: Icon(
-                        isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                      ),
+                    return NamedIconButton(
+                      icon: isBookmarked
+                          ? Icons.bookmark
+                          : Icons.bookmark_border,
                       onPressed: () => _toggleBookmark(context, state, url),
-                      tooltip: isBookmarked ? t.removeBookmark : t.addBookmark,
+                      name: isBookmarked ? t.removeBookmark : t.addBookmark,
                     );
                   },
                 );

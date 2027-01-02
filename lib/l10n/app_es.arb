@@ -70,6 +70,9 @@
   "answerStopped": "La respuesta se ha cortado antes de terminar",
   "workingOnThisComputer": "Este ordenador está trabajando en ello. Espera, por favor.",
   "conversationUpdated": "La conversación ha cambiado.",
+  "clearAddress": "Borrar la dirección",
+  "deleteBookmarkNamed": "Eliminar el marcador {title}",
+  "removeSavedCopyNamed": "Quitar la copia guardada de {title}",
   "conversationOpened": "Conversación guardada: {title}\nRepasar la respuesta la lee párrafo a párrafo.",
   "conversationOpenedUntitled": "Conversación guardada. Repasar la respuesta la lee párrafo a párrafo.",
   "reviewAnswer": "Repasar la respuesta",
@@ -122,5 +125,6 @@
   "article": "Artículo",
   "fullPage": "Página completa",
   "links": "Enlaces",
-  "originalPage": "Página original"
+  "originalPage": "Página original",
+  "copyPlace": "copia {place} de {count}"
 }
