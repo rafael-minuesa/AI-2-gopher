@@ -30,7 +30,7 @@ Pin Gopher Reader. Open an ordinary web page and click its icon, or press **Alt+
 | Refresh and errors | Refresh captures source changes, but reports an error if the source tab moves elsewhere. Browser-controlled pages fail clearly. |
 | Native handoff | Open in Gopher app opens a menu for article/full-page text and links. Another page uses the same app window; repeating one reader's handoff updates one saved copy. |
 | Native navigation | Back, Forward, Reload, bookmarks and history return the correct page. Text selection and copying work. |
-| Linked pages | Save A and its directly linked destination B; reload A's native menu. Matching saved links open locally; unsaved web links open in the browser. |
+| Linked pages | Save A and its directly linked destination B; reload A's native menu. Matching saved links open locally; unsaved web links open in the app as a reading copy, and Back returns to the link that was chosen. |
 | Persistence | Close browser/app and reopen Saved web pages. Saved text works offline. Browser copies are temporary; native copies persist. |
 | Library controls | Remove a copy: it leaves the library. Stop serving keeps copies; reopening the library restarts serving. |
 

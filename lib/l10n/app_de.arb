@@ -132,5 +132,10 @@
   "incompleteDismiss": "Schließen entfernt, was angekommen ist.",
   "reviewEndIncomplete": "Ende dessen, was angekommen ist. Es ist unvollständig.",
   "reviewLink": "Link: {text}",
-  "reviewOpenLink": "Link öffnen"
+  "reviewOpenLink": "Link öffnen",
+  "openInBrowser": "Im Browser öffnen",
+  "webNoReadingCopy": "Gopher konnte keine Lesefassung dieser Seite erstellen.",
+  "webNotAPage": "Dieser Link führt nicht zu einer Webseite, die Gopher lesen kann.",
+  "webSiteError": "Die Website hat mit einem Fehler geantwortet ({status}).",
+  "webUnreachable": "Die Website ist nicht erreichbar."
 }

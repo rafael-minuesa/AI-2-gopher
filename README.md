@@ -20,7 +20,9 @@ Download `ai-2-gopher-<version>-linux-x86_64.tar.gz` from the [latest release](h
 
 The installer copies the complete bundle into your user data directory, adds AI-2 Gopher to the application menu, registers browser native messaging, and registers `gopher://` links when `xdg-mime` is available. It does not require administrator access. Use `./install.sh --no-register` to keep your existing default Gopher handler; browser integration still installs. Applications install under `${XDG_DATA_HOME:-$HOME/.local/share}/ai-2-gopher/<version>`.
 
-Install the extension, convert a page, and choose **Open in Gopher app**. The app opens a local Gopher menu containing article text, full-page text, the original source, and numbered links. Other saved destinations stay in Gopher; unsaved web destinations open in the browser. This saves a snapshot of the loaded page, including content you can currently access, without fetching the site again. It does not automatically convert linked websites.
+Install the extension, convert a page, and choose **Open in Gopher app**. The app opens a local Gopher menu containing article text, full-page text, the original source, and numbered links. Other saved destinations stay in Gopher. This saves a snapshot of the loaded page, including content you can currently access, without fetching the site again.
+
+A web link that is not saved opens in the app as well: the app downloads that one page, without the cookies or logins of your browser, and shows it as a reading copy with the same Article, Full page and Links views. The copy lasts until the app closes and is not listed in History. **Original page** opens the page in the browser, and so does **Open in browser** when a page cannot be shown, for example one that needs a login or builds its text with JavaScript.
 
 Use **Saved web pages** in the app toolbar to reopen or remove copies and **Stop serving** to stop the local server while keeping saved data. Copies live under `${XDG_DATA_HOME:-$HOME/.local/share}/gopher-reader/pages`, capped at 100 pages and 64 MiB. The companion serves only this library on `127.0.0.1:7070`, accessible to other local Gopher clients and local processes. It remains available after the browser or app closes; an enabled library restarts when the app opens. Opening the library or sending a new copy starts serving again. Nothing is published on your network or the internet. Port 7070 must be free.
 
@@ -101,7 +103,7 @@ The web target preserves the download landing page and GitHub Pages deployment. 
 | Type `1`: menu | Parsed list of typed links and information |
 | Type `0`: text | Selectable document with protocol framing removed |
 | Type `7`: search | Query dialog and navigable results; query preserved in URLs/history. The AI-2 chat on this computer (`/chat`) is one page with a box for the next question, and stays out of history |
-| Type `h`: external `URL:http(s)` link | Opens the system web browser |
+| Type `h`: external `URL:http(s)` link | Downloaded and shown as a reading copy; the browser is one button away |
 | Type `h`: Gopher-hosted HTML | Displays HTML source as text |
 | Information and error rows | Displayed without navigation |
 | Binary, images, Telnet, and other types | Listed as unsupported for reading; no download UI |

@@ -493,7 +493,7 @@ void main() {
     );
   });
 
-  test('HTML web links open externally; unsafe schemes are rejected', () async {
+  test('a link that is no web address is rejected', () async {
     final opened = <Uri>[];
     final links = AppState(
       client: client,
@@ -504,18 +504,16 @@ void main() {
     );
     addTearDown(links.dispose);
     await links.navigateToItem(
-      GopherItem.fromLine(
-        'hWeb\tURL:https://example.org/docs\texample.org\t70',
-      ),
-    );
-    expect(opened.single.toString(), 'https://example.org/docs');
-    expect(client.visits, isEmpty);
-    expect(links.isLoading, isFalse);
-    await links.navigateToItem(
       GopherItem.fromLine('hBad\tURL:javascript:alert(1)\texample.org\t70'),
     );
-    expect(opened.length, 1);
+    expect(opened, isEmpty);
     expect(links.error, contains('HTTP and HTTPS'));
+    expect(links.browserFallback, isNull);
+    expect(
+      await links.openInBrowser(Uri.parse('javascript:alert(1)')),
+      isFalse,
+    );
+    expect(opened, isEmpty);
   });
 
   test('a disposed state ignores late completions', () async {

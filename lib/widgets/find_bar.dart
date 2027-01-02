@@ -215,6 +215,35 @@ class ListFinder {
     _go(FindMatch(line, 0, 0));
   }
 
+  /// Brings the list back to where it was: an offset it had with the same
+  /// lines at the same width. In steps, as the way to a line, and it stops
+  /// where the person scrolls.
+  Future<void> goToOffset(double offset) async {
+    _finding = false;
+    final trip = ++_trip;
+    await WidgetsBinding.instance.endOfFrame;
+    double? left;
+    for (var tries = 0; tries < 2000; tries++) {
+      if (trip != _trip || !scroll.hasClients) return;
+      final position = scroll.position;
+      if (left != null) {
+        final kept = left.clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
+        if ((scroll.offset - kept).abs() > 1) return;
+      }
+      final wanted =
+          offset.clamp(position.minScrollExtent, position.maxScrollExtent) -
+          scroll.offset;
+      if (wanted.abs() < 1) return;
+      final step = 30 * position.viewportDimension;
+      left = scroll.offset + wanted.clamp(-step, step);
+      scroll.jumpTo(left);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
   /// Ends the way to a match, if one is under way.
   void stop() => _trip++;
 

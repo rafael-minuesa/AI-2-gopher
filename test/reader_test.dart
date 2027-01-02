@@ -739,7 +739,7 @@ void main() {
       ),
       GopherItem.fromLine('iLinks\t\tnull\t0'),
       GopherItem.fromLine(
-        'h[1] A link (browser)\tURL:https://example.org/a\t127.0.0.1\t7070',
+        'h[1] A link\tURL:https://example.org/a\t127.0.0.1\t7070',
       ),
     ];
 
@@ -777,7 +777,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Read article'), findsNothing);
       expect(find.text('Original page (browser)'), findsNothing);
-      expect(find.text('[1] A link (browser)'), findsOneWidget);
+      expect(find.text('[1] A link'), findsOneWidget);
       expect(find.text('Saved web pages'), findsOneWidget);
 
       await tester.tap(find.text('Article'));
