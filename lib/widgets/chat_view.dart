@@ -1,3 +1,4 @@
+import 'copyable_text.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -334,22 +335,31 @@ class _ChatViewState extends State<ChatView> {
               children: [
                 Expanded(
                   child: Focus(
+                    // Only listens for Enter. Able to take the focus it
+                    // was a stop for Tab with no name, before the box.
+                    canRequestFocus: false,
+                    skipTraversal: true,
                     onKeyEvent: (_, event) => _onKey(state, event),
-                    child: TextField(
-                      controller: _box,
-                      focusNode: _focus,
-                      autofocus: true,
-                      minLines: 1,
-                      maxLines: 5,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.newline,
-                      inputFormatters: [
-                        LengthLimitingTextInputFormatter(_maxQuestion),
-                      ],
-                      decoration: InputDecoration(
-                        hintText: t.yourQuestion,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
+                    // A thing of its own: without this the page itself
+                    // became the text field, with the buttons inside it.
+                    child: Semantics(
+                      container: true,
+                      child: TextField(
+                        controller: _box,
+                        focusNode: _focus,
+                        autofocus: true,
+                        minLines: 1,
+                        maxLines: 5,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(_maxQuestion),
+                        ],
+                        decoration: InputDecoration(
+                          hintText: t.yourQuestion,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
                       ),
                     ),
                   ),
@@ -420,7 +430,7 @@ class _ChatViewState extends State<ChatView> {
           Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
           const SizedBox(width: 8),
           Expanded(
-            child: SelectableText(
+            child: CopyableText(
               state.partialMenu == null
                   ? state.error!
                   : '${state.error!}\n${t.incomplete}',

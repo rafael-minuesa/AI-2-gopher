@@ -1,3 +1,4 @@
+import '../widgets/copyable_text.dart';
 import 'dart:io' show FileSystemException;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -465,7 +466,7 @@ class BrowserTab extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: SelectableText(
+                              child: CopyableText(
                                 '${state.error!}\n${t.incomplete}',
                               ),
                             ),
