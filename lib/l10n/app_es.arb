@@ -126,5 +126,11 @@
   "fullPage": "Página completa",
   "links": "Enlaces",
   "originalPage": "Página original",
-  "copyPlace": "copia {place} de {count}"
+  "copyPlace": "copia {place} de {count}",
+  "incomplete": "Lo que llegó antes está incompleto.",
+  "incompleteActions": "Reintentar lo intenta de nuevo. Cerrar quita lo que llegó.",
+  "incompleteDismiss": "Cerrar quita lo que llegó.",
+  "reviewEndIncomplete": "Fin de lo que llegó. Está incompleto.",
+  "reviewLink": "Enlace: {text}",
+  "reviewOpenLink": "Abrir el enlace"
 }

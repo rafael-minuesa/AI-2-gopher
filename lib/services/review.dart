@@ -13,7 +13,20 @@ class ReviewPart {
   final int first;
   final int last;
 
-  const ReviewPart(this.text, this.isQuestion, this.first, this.last);
+  /// A link of the last answer, such as the complete topic it was taken
+  /// from. The page shows it as a button below the conversation, so it is no
+  /// line of it.
+  final GopherItem? link;
+
+  const ReviewPart(this.text, this.isQuestion, this.first, this.last)
+    : link = null;
+
+  const ReviewPart.link(GopherItem this.link, this.text, int line)
+    : isQuestion = false,
+      first = line,
+      last = line;
+
+  bool get isLink => link != null;
 }
 
 /// The conversation on a chat page, paragraph by paragraph, for someone who
@@ -70,6 +83,24 @@ class Review {
     }
     close();
     final last = parts.isEmpty ? 0 : parts.length - 1;
+    // After the conversation, what its last answer leads to. Found by where
+    // a link goes on the AI-2 server, never by what it is called.
+    if (parts.isNotEmpty) {
+      for (final item in menu) {
+        if (_belongsToAnswer(item)) {
+          parts.add(ReviewPart.link(item, item.displayText.trim(), line - 1));
+        }
+      }
+    }
     return Review(parts, start == null || start > last ? last : start);
   }
+
+  /// A topic of a Knowledge Pack, or a choice the chat put to the person.
+  /// The page's other menus are the same after every answer.
+  static bool _belongsToAnswer(GopherItem item) =>
+      item.type == GopherItemType.directory &&
+      item.address.isLoopback &&
+      item.displayText.trim().isNotEmpty &&
+      (item.selector.startsWith('/topic/') ||
+          item.selector.startsWith('/chat/'));
 }

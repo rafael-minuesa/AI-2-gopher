@@ -256,5 +256,18 @@
       "place": {"type": "int"},
       "count": {"type": "int"}
     }
+  },
+  "incomplete": "What arrived before this is incomplete.",
+  "incompleteActions": "Retry tries again. Dismiss removes what arrived.",
+  "incompleteDismiss": "Dismiss removes what arrived.",
+  "reviewEndIncomplete": "End of what arrived. It is incomplete.",
+  "reviewLink": "Link: {text}",
+  "reviewOpenLink": "Open link",
+  "@reviewLink": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
   }
 }

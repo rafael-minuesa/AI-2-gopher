@@ -38,6 +38,9 @@ class _ChatViewState extends State<ChatView> {
   int? _reviewPage;
   Timer? _opening;
 
+  /// The page is what arrived before a failure, and not all of it.
+  bool _incomplete = false;
+
   @override
   void initState() {
     super.initState();
@@ -107,7 +110,11 @@ class _ChatViewState extends State<ChatView> {
     _opening?.cancel();
     final part = review.parts[index];
     final place = t.reviewPosition(index + 1, review.parts.length);
-    final words = part.isQuestion ? t.reviewQuestion(part.text) : part.text;
+    final words = part.isQuestion
+        ? t.reviewQuestion(part.text)
+        : part.isLink
+        ? t.reviewLink(part.text)
+        : part.text;
     _finder.goTo(part.first);
     Speech.say('$place. $words', assertive: assertive);
   }
@@ -138,7 +145,14 @@ class _ChatViewState extends State<ChatView> {
     final to = at + by;
     if (to < 0 || to >= review.parts.length) {
       // Said, and the buttons stay: one that goes away takes the focus along.
-      Speech.say(to < 0 ? t.reviewStart : t.reviewEnd, assertive: true);
+      Speech.say(
+        to < 0
+            ? t.reviewStart
+            : _incomplete
+            ? t.reviewEndIncomplete
+            : t.reviewEnd,
+        assertive: true,
+      );
       return;
     }
     setState(() => _reviewing = to);
@@ -191,6 +205,24 @@ class _ChatViewState extends State<ChatView> {
     // Another page, or an answer on its way: its paragraphs are others.
     if (state.isLoading || state.pageId != _reviewPage) _reviewing = null;
     final review = state.isLoading ? const Review([], 0) : Review.of(items);
+    _incomplete = state.error != null && state.partialMenu != null;
+    // Back from a link opened in review: on from that link.
+    final place = _reviewing == null ? state.takeReviewPlace() : null;
+    if (place != null && place < review.parts.length) {
+      _reviewing = place;
+      _reviewPage = state.pageId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _reviewing != place) return;
+        _reviewFocus.requestFocus();
+        _finder.goTo(review.parts[place].first);
+        _opening?.cancel();
+        _opening = Timer(_afterFocus, () {
+          if (mounted && _reviewing == place) {
+            _read(review, place, assertive: false);
+          }
+        });
+      });
+    }
     final at = _reviewing != null && _reviewing! < review.parts.length
         ? review.parts[_reviewing!]
         : null;
@@ -237,7 +269,11 @@ class _ChatViewState extends State<ChatView> {
                   _ChatLine(
                     item: lines[index],
                     line: index,
-                    marked: at != null && index >= at.first && index <= at.last,
+                    marked:
+                        at != null &&
+                        !at.isLink &&
+                        index >= at.first &&
+                        index <= at.last,
                   ),
                 ),
               ),
@@ -271,6 +307,12 @@ class _ChatViewState extends State<ChatView> {
                       onPressed: () => _read(review, _reviewing!),
                       child: Text(t.reviewRepeat),
                     ),
+                    if (at.isLink)
+                      OutlinedButton(
+                        onPressed: () =>
+                            state.openFromReview(at.link!, _reviewing!),
+                        child: Text(t.reviewOpenLink),
+                      ),
                     OutlinedButton(
                       onPressed: _leaveReview,
                       child: Text(t.backToQuestion),
@@ -371,7 +413,13 @@ class _ChatViewState extends State<ChatView> {
         children: [
           Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
           const SizedBox(width: 8),
-          Expanded(child: SelectableText(state.error!)),
+          Expanded(
+            child: SelectableText(
+              state.partialMenu == null
+                  ? state.error!
+                  : '${state.error!}\n${t.incomplete}',
+            ),
+          ),
           const SizedBox(width: 8),
           if (state.canRetry)
             OutlinedButton(onPressed: state.retry, child: Text(t.retry)),

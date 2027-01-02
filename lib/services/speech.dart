@@ -140,7 +140,18 @@ class ChatSpeech {
       final key = '$id $error';
       if (_saidError != key) {
         _saidError = key;
-        Speech.say(error, assertive: true);
+        // What arrived before it stays on the page: said to be incomplete,
+        // with what can be done about it.
+        final partial = _state.partialMenu != null;
+        Speech.say(
+          [
+            error,
+            if (partial) t.incomplete,
+            if (partial)
+              _state.canRetry ? t.incompleteActions : t.incompleteDismiss,
+          ].join('\n'),
+          assertive: true,
+        );
       }
       return;
     }
@@ -172,6 +183,9 @@ class ChatSpeech {
       (i) => i.isSearchItem && i.selector.startsWith('/chat/'),
     );
     if (!hasConversation || Review.of(items).isEmpty) return;
+    // Come back from a link of the review: it goes on where it was, and
+    // says so itself.
+    if (_state.reviewPlace != null) return;
     final title = _state.currentTitle?.trim() ?? '';
     // Opened by its address, it has no other name.
     final named = title.isNotEmpty && title != _state.currentAddress?.toUrl();
