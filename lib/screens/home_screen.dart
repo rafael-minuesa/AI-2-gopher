@@ -463,7 +463,11 @@ class BrowserTab extends StatelessWidget {
                               color: Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(width: 8),
-                            Expanded(child: SelectableText(state.error!)),
+                            Expanded(
+                              child: SelectableText(
+                                '${state.error!}\n${t.incomplete}',
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             if (state.canRetry)
                               OutlinedButton(

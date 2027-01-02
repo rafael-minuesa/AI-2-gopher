@@ -51,6 +51,8 @@ class AppState extends ChangeNotifier {
   int _requestId = 0;
   bool _disposed = false;
   _Visit? _retryVisit;
+  String? _reviewPlace;
+  int _reviewPlaceAt = -1;
   int? _retryIndex;
   SavedPageInfo? _savedInfo;
 
@@ -248,8 +250,35 @@ class AppState extends ChangeNotifier {
     await navigate(SavedPage.opening(url));
   }
 
+  /// Opens a link met while going through the conversation, and keeps which
+  /// one, so that coming back to this page goes on from it. Not its number:
+  /// the conversation may have changed by then.
+  Future<void> openFromReview(GopherItem item) {
+    _reviewPlace = item.toUrl();
+    _reviewPlaceAt = _navigationIndex;
+    return navigateToItem(item);
+  }
+
+  /// The link kept by [openFromReview], once its page is shown again.
+  String? get reviewPlace =>
+      _reviewPlace != null &&
+          !_isLoading &&
+          _error == null &&
+          _navigationIndex == _reviewPlaceAt &&
+          (_currentAddress?.isLocalChat ?? false)
+      ? _reviewPlace
+      : null;
+
+  /// Taken up once: the page goes on from it, and then no longer has it.
+  String? takeReviewPlace() {
+    final place = reviewPlace;
+    if (place != null) _reviewPlace = null;
+    return place;
+  }
+
   /// The next question of the conversation on the page.
   Future<void> askChat(String question) async {
+    _reviewPlace = null;
     final page = _retryVisit?.address ?? _currentAddress;
     if (page == null) return;
     final next = chatItems
@@ -342,6 +371,8 @@ class AppState extends ChangeNotifier {
           _navigationIndex >= 0) {
         // Back leaves the chat, rather than step through its questions.
         _navigationHistory[_navigationIndex] = visit;
+        // Another page of the chat: the place was a paragraph of the old one.
+        if (_navigationIndex == _reviewPlaceAt) _reviewPlace = null;
       } else if (historyIndex == null) {
         if (_navigationIndex < _navigationHistory.length - 1) {
           _navigationHistory.removeRange(
