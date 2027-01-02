@@ -35,6 +35,11 @@ class _MenuViewState extends State<MenuView> {
   late final ListFinder _finder = ListFinder(_scroll);
   static const _afterFocus = Duration(milliseconds: 600);
   final FocusNode _start = FocusNode();
+
+  /// What lets the text be selected takes the focus for copying, but is no
+  /// stop for Tab: it has no name, and going up a long list it came between
+  /// two rows.
+  final FocusNode _selection = FocusNode(skipTraversal: true);
   int? _startAt;
   Timer? _heading;
 
@@ -131,6 +136,7 @@ class _MenuViewState extends State<MenuView> {
     _finder.stop();
     _scroll.dispose();
     _start.dispose();
+    _selection.dispose();
     _heading?.cancel();
     super.dispose();
   }
@@ -140,17 +146,23 @@ class _MenuViewState extends State<MenuView> {
     final find = FindState.of(context);
     find?.report([for (final item in widget.items) item.displayText]);
     _finder.follow(find);
-    return SelectionArea(
-      child: ListView.builder(
-        controller: _scroll,
-        itemCount: widget.items.length,
-        itemBuilder: (context, index) => _finder.keep(
-          index,
-          _MenuItemTile(
-            item: widget.items[index],
-            line: index,
-            focusNode: index == _startAt ? _start : null,
-            conversations: widget.conversations,
+    // The list is gone through to its end before Tab leaves it. Left to the
+    // window's order, a row below the visible part came after the bar at the
+    // bottom, and every second Tab landed there.
+    return FocusTraversalGroup(
+      child: SelectionArea(
+        focusNode: _selection,
+        child: ListView.builder(
+          controller: _scroll,
+          itemCount: widget.items.length,
+          itemBuilder: (context, index) => _finder.keep(
+            index,
+            _MenuItemTile(
+              item: widget.items[index],
+              line: index,
+              focusNode: index == _startAt ? _start : null,
+              conversations: widget.conversations,
+            ),
           ),
         ),
       ),

@@ -81,9 +81,10 @@ void main() {
   Future<(_Client, AppState)> open(
     WidgetTester tester,
     String url,
-    Map<String, List<GopherItem>> pages,
-  ) async {
-    tester.view.physicalSize = const Size(800, 640);
+    Map<String, List<GopherItem>> pages, {
+    Size size = const Size(800, 640),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -175,6 +176,58 @@ void main() {
     expect(said, [('Delete all conversations?', false)]);
     expect(focused(tester, 'Yes, delete'), isFalse);
     expect(focused(tester, 'No, keep them'), isTrue);
+  });
+
+  testWidgets('Tab visits each conversation once before leaving the list', (
+    tester,
+  ) async {
+    await open(tester, list, {
+      '/chats': [
+        _info('Earlier conversations'),
+        _info(''),
+        for (var n = 1; n <= 50; n++)
+          _chat(
+            'Conversation $n',
+            '/chat/${n.toRadixString(16).padLeft(16, '0')}',
+          ),
+        _info(''),
+        _chat('Start a new conversation', '/chat'),
+        _menu('Delete all conversations', '/chats/forget/all'),
+      ],
+    }, size: const Size(1280, 800));
+
+    for (var n = 0; n < 20 && !focused(tester, 'Conversation 1'); n++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    for (var n = 1; n <= 50; n++) {
+      expect(
+        find.text('Conversation $n').evaluate().isNotEmpty &&
+            focused(tester, 'Conversation $n'),
+        isTrue,
+        reason:
+            'Expected conversation $n, focus is ${FocusManager.instance.primaryFocus?.debugLabel}, Browse focused: ${Focus.of(tester.element(find.text("Browse"))).hasFocus}',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+    }
+    expect(focused(tester, 'Start a new conversation'), isTrue);
+    // And back up the same way, one conversation for each Shift+Tab.
+    for (var n = 50; n >= 35; n--) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Conversation $n').evaluate().isNotEmpty &&
+            focused(tester, 'Conversation $n'),
+        isTrue,
+        reason:
+            'Shift+Tab to $n, focus is ${FocusManager.instance.primaryFocus?.debugLabel} ${FocusManager.instance.primaryFocus?.context?.widget.runtimeType}',
+      );
+    }
   });
 
   testWidgets('Back restores a saved conversation below the first screen', (
