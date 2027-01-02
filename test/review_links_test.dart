@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -149,7 +150,7 @@ void main() {
       expect(find.text('Open link'), findsOneWidget);
     });
 
-    testWidgets('a link that is gone on return gives way to the answer', (
+    testWidgets('a link that is gone on return ends the review', (
       tester,
     ) async {
       final (client, state) = await open(tester);
@@ -164,9 +165,16 @@ void main() {
       said.clear();
       await state.goBack();
       await settled(tester);
-      expect(said.single.$1, '2 of 2. Press firmly on the wound [1].');
-      expect(find.text('Open link'), findsNothing);
-      expect(find.text('Previous'), findsOneWidget);
+      expect(said, [('The conversation has changed.', false)]);
+      expect(find.text('Previous'), findsNothing);
+      expect(find.text('Review answer'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField).last)
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
     });
 
     testWidgets(
@@ -194,6 +202,64 @@ void main() {
         expect(find.text('Review answer'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Back after another turn does not read the new answer unasked',
+      (tester) async {
+        final (client, state) = await open(tester);
+        await tester.tap(find.text('Review answer'));
+        await settled(tester);
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open link'));
+        await tester.pumpAndSettle();
+        client.first.removeWhere((item) => item.selector.startsWith('/topic/'));
+        client.first.insertAll(4, [
+          _info('> Another question'),
+          _info(''),
+          _info('Unrelated later answer'),
+          _info(''),
+        ]);
+        said.clear();
+        await state.goBack();
+        await settled(tester);
+        expect(
+          said.map((s) => s.$1),
+          isNot(contains(contains('Unrelated later answer'))),
+        );
+      },
+    );
+
+    testWidgets('Dismiss by keyboard restores focus in review', (tester) async {
+      final (client, state) = await open(tester);
+      unawaited(state.askChat('one'));
+      await tester.pump();
+      client.partial!([
+        _info('> one'),
+        _status('Processing ...'),
+        _info('Discarded fragment'),
+      ]);
+      client.fail(GopherException('Connection lost'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review answer'));
+      await tester.pumpAndSettle();
+      bool focused() =>
+          Focus.of(tester.element(find.text('Dismiss'))).hasPrimaryFocus;
+      for (var i = 0; i < 40 && !focused(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(focused(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settled(tester);
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField).last)
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+    });
 
     testWidgets('a link is read as one, and only a link can be opened', (
       tester,

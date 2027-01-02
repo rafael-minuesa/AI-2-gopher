@@ -208,9 +208,14 @@ class _ChatViewState extends State<ChatView> {
     _incomplete = state.error != null && state.partialMenu != null;
     // Back from a link opened in review: on from that link.
     final link = _reviewing == null ? state.takeReviewPlace() : null;
-    if (link != null && !review.isEmpty) {
-      // The same link, wherever it is now. Gone, the answer it belonged to.
-      final place = review.placeOf(link) ?? review.start;
+    // The same link, wherever it is now.
+    final place = link == null ? null : review.placeOf(link);
+    if (link != null && place == null) {
+      // Gone: the conversation is no longer the one that was gone through,
+      // and what it says now is private. None of it is read unasked.
+      Speech.say(t.conversationUpdated);
+    }
+    if (place != null) {
       _reviewing = place;
       _reviewPage = state.pageId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
