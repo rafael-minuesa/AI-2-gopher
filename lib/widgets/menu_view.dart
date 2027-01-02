@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/gopher_item.dart';
 import '../services/app_state.dart';
 import '../services/find_state.dart';
+import '../services/speech.dart';
 import 'find_bar.dart';
 import '../l10n/l10n.dart';
 
@@ -12,7 +14,17 @@ class MenuView extends StatefulWidget {
   /// More lines are on their way; keep the newest in sight.
   final bool follow;
 
-  const MenuView({super.key, required this.items, this.follow = false});
+  /// The page of the AI-2 chat's saved conversations, or one that belongs
+  /// to it. Someone who does not see it is told what it is, and starts on
+  /// its list instead of on the toolbar. Any other menu is left as it is.
+  final bool conversations;
+
+  const MenuView({
+    super.key,
+    required this.items,
+    this.follow = false,
+    this.conversations = false,
+  });
 
   @override
   State<MenuView> createState() => _MenuViewState();
@@ -21,6 +33,62 @@ class MenuView extends StatefulWidget {
 class _MenuViewState extends State<MenuView> {
   final ScrollController _scroll = ScrollController();
   late final ListFinder _finder = ListFinder(_scroll);
+  static const _afterFocus = Duration(milliseconds: 600);
+  final FocusNode _start = FocusNode();
+  int? _startAt;
+  Timer? _heading;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.conversations) return;
+    final state = context.read<AppState>();
+    _startAt = _whereToStart(widget.items, state.chosenConversation);
+    // What the page says of itself, in the server's words and language:
+    // its lines before the first thing to choose.
+    final heading = widget.items
+        .takeWhile((item) => item.type == GopherItemType.info)
+        .map((item) => item.displayText.trim())
+        .where((text) => text.isNotEmpty)
+        .join('\n');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_startAt != null) {
+        // A distant row needs to be built before it can receive focus.
+        if (_start.context == null) _finder.goTo(_startAt!);
+        _start.requestFocus();
+      }
+      // A screen reader names what the focus lands on. Said at the same
+      // moment the heading would be cut off by that, so it waits its turn.
+      _heading = Timer(_afterFocus, () {
+        if (mounted) Speech.say(heading);
+      });
+    });
+  }
+
+  /// The conversation last chosen here, if the list still has it, or else
+  /// the first one, or else the way to start one. On a deletion prompt,
+  /// the link back to the list keeps all conversations.
+  static int? _whereToStart(List<GopherItem> items, String? chosen) {
+    bool opens(GopherItem item) =>
+        item.type == GopherItemType.search && item.address.isLocalChat;
+    bool saved(GopherItem item) =>
+        opens(item) && item.selector.startsWith('/chat/');
+    var at = chosen == null
+        ? -1
+        : items.indexWhere((i) => saved(i) && i.selector == chosen);
+    if (at < 0) at = items.indexWhere(saved);
+    if (at < 0) at = items.indexWhere(opens);
+    if (at < 0) {
+      at = items.indexWhere(
+        (item) =>
+            item.type == GopherItemType.directory &&
+            item.address.isLoopback &&
+            item.selector == '/chats',
+      );
+    }
+    return at < 0 ? null : at;
+  }
 
   @override
   void didUpdateWidget(MenuView old) {
@@ -42,6 +110,8 @@ class _MenuViewState extends State<MenuView> {
   void dispose() {
     _finder.stop();
     _scroll.dispose();
+    _start.dispose();
+    _heading?.cancel();
     super.dispose();
   }
 
@@ -56,7 +126,12 @@ class _MenuViewState extends State<MenuView> {
         itemCount: widget.items.length,
         itemBuilder: (context, index) => _finder.keep(
           index,
-          _MenuItemTile(item: widget.items[index], line: index),
+          _MenuItemTile(
+            item: widget.items[index],
+            line: index,
+            focusNode: index == _startAt ? _start : null,
+            conversations: widget.conversations,
+          ),
         ),
       ),
     );
@@ -67,7 +142,15 @@ class _MenuItemTile extends StatelessWidget {
   final GopherItem item;
   final int line;
 
-  const _MenuItemTile({required this.item, required this.line});
+  final FocusNode? focusNode;
+  final bool conversations;
+
+  const _MenuItemTile({
+    required this.item,
+    required this.line,
+    this.focusNode,
+    this.conversations = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +182,7 @@ class _MenuItemTile extends StatelessWidget {
 
     // Navigable items
     return ListTile(
+      focusNode: focusNode,
       leading: _getIcon(item.type),
       title: FoundText(item.displayText, line: line),
       // The address only says something about another computer.
@@ -118,7 +202,12 @@ class _MenuItemTile extends StatelessWidget {
                   !item.address.isLocalChat) {
                 _showSearchDialog(context, item);
               } else {
-                context.read<AppState>().navigateToItem(item);
+                final state = context.read<AppState>();
+                // Coming back to the list goes on from this conversation.
+                if (conversations && item.address.isLocalChat) {
+                  state.chosenConversation = item.selector;
+                }
+                state.navigateToItem(item);
               }
             }
           : null,

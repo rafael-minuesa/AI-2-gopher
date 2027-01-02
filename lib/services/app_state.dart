@@ -51,6 +51,10 @@ class AppState extends ChangeNotifier {
   int _requestId = 0;
   bool _disposed = false;
   _Visit? _retryVisit;
+
+  /// The saved conversation last opened from the list of them, by its
+  /// selector. Only where the focus starts when the list is shown again.
+  String? chosenConversation;
   String? _reviewPlace;
   int _reviewPlaceAt = -1;
   int? _retryIndex;
